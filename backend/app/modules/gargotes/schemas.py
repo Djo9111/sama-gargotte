@@ -11,6 +11,8 @@ from pydantic import (
 )
 
 from app.core.media import public_url
+from app.modules.ratings.schemas import RatingSummary
+from app.modules.specials.schemas import TodaySpecial, WeeklySpecialRead
 from app.shared.schemas import StrictModel
 from app.shared.validators import normalize_senegal_phone, normalize_text
 
@@ -185,8 +187,14 @@ class GargoteRead(BaseModel):
         return public_url(self.cover_photo)
 
 
+_NO_RATING = RatingSummary(average=None, count=0)
+
+
 class GargoteDetail(GargoteRead):
     menu_items: list[MenuItemRead]
+    # Calculés à part (plusieurs tables), complétés par le routeur
+    today_special: TodaySpecial | None = None
+    rating: RatingSummary = _NO_RATING
 
 
 class MyGargote(GargoteDetail):
@@ -194,6 +202,7 @@ class MyGargote(GargoteDetail):
 
     is_published: bool
     created_at: datetime
+    weekly_specials: list[WeeklySpecialRead] = []
 
 
 class GargoteNearby(BaseModel):
@@ -206,3 +215,5 @@ class GargoteNearby(BaseModel):
     longitude: float
     distance_m: int
     cover_photo_url: str | None
+    today_special: TodaySpecial | None = None
+    rating: RatingSummary = _NO_RATING

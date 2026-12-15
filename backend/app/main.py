@@ -25,6 +25,10 @@ from app.modules.gargotes.exceptions import (
     MenuItemNotFoundError,
 )
 from app.modules.gargotes.router import router as gargotes_router
+from app.modules.ratings.exceptions import RatingNotAllowedError, RatingNotFoundError
+from app.modules.ratings.router import router as ratings_router
+from app.modules.specials.exceptions import NoSpecialPlannedError
+from app.modules.specials.router import router as specials_router
 from app.modules.otp.exceptions import InvalidOtpError, OtpThrottledError
 from app.modules.users.exceptions import WrongPasswordError
 from app.modules.users.router import router as users_router
@@ -180,6 +184,24 @@ async def menu_item_not_found_handler(request: Request, exc: MenuItemNotFoundErr
     return _error(status.HTTP_404_NOT_FOUND, "Plat introuvable")
 
 
+@app.exception_handler(NoSpecialPlannedError)
+async def no_special_planned_handler(request: Request, exc: NoSpecialPlannedError):
+    return _error(
+        status.HTTP_409_CONFLICT,
+        "Aucun plat prévu aujourd'hui : choisissez le plat du jour",
+    )
+
+
+@app.exception_handler(RatingNotAllowedError)
+async def rating_not_allowed_handler(request: Request, exc: RatingNotAllowedError):
+    return _error(status.HTTP_403_FORBIDDEN, str(exc) or "Action impossible")
+
+
+@app.exception_handler(RatingNotFoundError)
+async def rating_not_found_handler(request: Request, exc: RatingNotFoundError):
+    return _error(status.HTTP_404_NOT_FOUND, "Vous n'avez pas encore noté cette gargote")
+
+
 @app.exception_handler(InvalidImageError)
 async def invalid_image_handler(request: Request, exc: InvalidImageError):
     return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
@@ -209,7 +231,10 @@ def health():
 
 app.include_router(auth_router, prefix=settings.API_V1_PREFIX)
 app.include_router(users_router, prefix=settings.API_V1_PREFIX)
+# Les routes /gargotes/me/... du plat du jour avant /gargotes/{gargote_id}
+app.include_router(specials_router, prefix=settings.API_V1_PREFIX)
 app.include_router(gargotes_router, prefix=settings.API_V1_PREFIX)
+app.include_router(ratings_router, prefix=settings.API_V1_PREFIX)
 
 # Photos des gargotes et des plats. En production, un stockage objet
 # (S3, Cloudinary) prendra le relais ; en local, le disque suffit.

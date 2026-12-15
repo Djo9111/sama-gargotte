@@ -41,6 +41,14 @@ cd backend
 .venv\Scripts\uvicorn app.main:app --reload
 ```
 
+Gargotes de démonstration (10 gargotes fictives, menus, plats du jour, avis),
+autour de Rufisque par défaut ou du point de votre choix. Relancer le script
+remplace les données de démo précédentes :
+
+```powershell
+.venv\Scripts\python -m scripts.seed_demo --lat 14.7167 --lng -17.2736
+```
+
 Tests (sur `sama_gargotte_test`, jamais sur la base de dev) :
 
 ```powershell
