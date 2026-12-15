@@ -5,10 +5,12 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
 
 from app.core.config import settings
 from app.core.database import check_database_connection
+from app.core.media import InvalidImageError, upload_root
 from app.core.rate_limit import limiter
 from app.core.schema_check import verify_database_schema
 from app.modules.auth.exceptions import (
@@ -17,6 +19,12 @@ from app.modules.auth.exceptions import (
     PhoneAlreadyRegisteredError,
 )
 from app.modules.auth.router import router as auth_router
+from app.modules.gargotes.exceptions import (
+    GargoteAlreadyExistsError,
+    GargoteNotFoundError,
+    MenuItemNotFoundError,
+)
+from app.modules.gargotes.router import router as gargotes_router
 from app.modules.otp.exceptions import InvalidOtpError, OtpThrottledError
 from app.modules.users.exceptions import WrongPasswordError
 from app.modules.users.router import router as users_router
@@ -70,9 +78,13 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
-    # Par défaut aucune mise en cache : les réponses d'auth contiennent des
-    # tokens. Les routes publiques (menus, photos) pourront l'assouplir.
-    response.headers.setdefault("Cache-Control", "no-store")
+    if request.url.path.startswith("/media/"):
+        # Chaque photo a un nom unique, jamais réécrit : le téléphone peut
+        # la garder en cache longtemps et économiser les données mobiles.
+        response.headers["Cache-Control"] = "public, max-age=604800, immutable"
+    else:
+        # Aucune mise en cache : les réponses d'auth contiennent des tokens
+        response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 
@@ -153,6 +165,26 @@ async def otp_throttled_handler(request: Request, exc: OtpThrottledError):
     )
 
 
+@app.exception_handler(GargoteNotFoundError)
+async def gargote_not_found_handler(request: Request, exc: GargoteNotFoundError):
+    return _error(status.HTTP_404_NOT_FOUND, "Gargote introuvable")
+
+
+@app.exception_handler(GargoteAlreadyExistsError)
+async def gargote_already_exists_handler(request: Request, exc: GargoteAlreadyExistsError):
+    return _error(status.HTTP_409_CONFLICT, "Ce compte a déjà une gargote")
+
+
+@app.exception_handler(MenuItemNotFoundError)
+async def menu_item_not_found_handler(request: Request, exc: MenuItemNotFoundError):
+    return _error(status.HTTP_404_NOT_FOUND, "Plat introuvable")
+
+
+@app.exception_handler(InvalidImageError)
+async def invalid_image_handler(request: Request, exc: InvalidImageError):
+    return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
+
+
 @app.exception_handler(Exception)
 async def unhandled_error_handler(request: Request, exc: Exception):
     """Toute erreur imprévue : trace complète dans les logs, message neutre au client."""
@@ -177,3 +209,9 @@ def health():
 
 app.include_router(auth_router, prefix=settings.API_V1_PREFIX)
 app.include_router(users_router, prefix=settings.API_V1_PREFIX)
+app.include_router(gargotes_router, prefix=settings.API_V1_PREFIX)
+
+# Photos des gargotes et des plats. En production, un stockage objet
+# (S3, Cloudinary) prendra le relais ; en local, le disque suffit.
+upload_root().mkdir(parents=True, exist_ok=True)
+app.mount("/media", StaticFiles(directory=upload_root()), name="media")

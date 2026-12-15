@@ -1,7 +1,11 @@
 import os
+import tempfile
 from pathlib import Path
 
 os.environ["POSTGRES_DB"] = "sama_gargotte_test"
+# Photos des tests dans un dossier jetable, jamais dans backend/uploads
+os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="sama_gargotte_uploads_")
+os.environ["PUBLIC_BASE_URL"] = "http://test.local"
 os.environ["DEBUG"] = "false"
 os.environ["ENVIRONMENT"] = "development"
 
