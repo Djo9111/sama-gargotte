@@ -148,7 +148,10 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
               Text(
                 'Entrez le code à $_codeLength chiffres',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 8),
               Text(

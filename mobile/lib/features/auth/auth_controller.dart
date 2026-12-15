@@ -11,8 +11,9 @@ enum AuthStatus { checking, authenticated, unauthenticated }
 /// État d'authentification partagé par toute l'application.
 class AuthController extends ChangeNotifier {
   AuthController._() {
-    _expirySubscription =
-        ApiClient.instance.onSessionExpired.listen((_) => _handleSessionExpired());
+    _expirySubscription = ApiClient.instance.onSessionExpired.listen(
+      (_) => _handleSessionExpired(),
+    );
   }
 
   static final AuthController instance = AuthController._();
@@ -50,7 +51,7 @@ class AuthController extends ChangeNotifier {
     await _loadCurrentUser();
   }
 
-    /// Demande d'inscription.
+  /// Demande d'inscription.
   ///
   /// Retourne vrai si un code doit être saisi. Si le serveur n'exige pas
   /// de vérification, la session est déjà ouverte au retour.

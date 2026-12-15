@@ -7,13 +7,12 @@ import '../models/auth_user.dart';
 
 class AuthRepository {
   AuthRepository({Dio? dio, TokenStorage? storage})
-      : _dio = dio ?? ApiClient.instance.dio,
-        _storage = storage ?? ApiClient.instance.tokenStorage;
+    : _dio = dio ?? ApiClient.instance.dio,
+      _storage = storage ?? ApiClient.instance.tokenStorage;
 
   final Dio _dio;
   final TokenStorage _storage;
 
-  
   /// Inscription. Le serveur décide du parcours selon qu'il exige ou non
   /// la vérification du numéro, et l'application s'adapte.
   ///
@@ -35,7 +34,8 @@ class AuthRepository {
       );
 
       final body = response.data!;
-      final verificationRequired = body['verification_required'] as bool? ?? true;
+      final verificationRequired =
+          body['verification_required'] as bool? ?? true;
 
       if (!verificationRequired) {
         await _saveTokens(body['tokens'] as Map<String, dynamic>);

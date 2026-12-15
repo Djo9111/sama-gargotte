@@ -53,7 +53,10 @@ class ApiClient {
 /// Un token ne doit jamais apparaître dans logcat.
 class _SafeLogInterceptor extends Interceptor {
   @override
-  void onResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
+  void onResponse(
+    Response<dynamic> response,
+    ResponseInterceptorHandler handler,
+  ) {
     debugPrint(
       '${response.requestOptions.method} ${response.requestOptions.path} '
       '-> ${response.statusCode}',

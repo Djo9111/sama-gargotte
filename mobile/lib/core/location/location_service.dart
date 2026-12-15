@@ -7,7 +7,9 @@ class LocationService {
 
   static Future<Position?> currentPosition() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
-      throw const LocationFailure('Activez la localisation sur votre téléphone');
+      throw const LocationFailure(
+        'Activez la localisation sur votre téléphone',
+      );
     }
 
     var permission = await Geolocator.checkPermission();

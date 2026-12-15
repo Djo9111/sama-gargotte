@@ -52,12 +52,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final phone = _phoneController.text.trim();
 
     try {
-      final verificationRequired =
-          await AuthController.instance.startRegistration(
-        phoneNumber: phone,
-        fullName: _nameController.text.trim(),
-        password: _passwordController.text,
-      );
+      final verificationRequired = await AuthController.instance
+          .startRegistration(
+            phoneNumber: phone,
+            fullName: _nameController.text.trim(),
+            password: _passwordController.text,
+          );
 
       if (!mounted) return;
 
@@ -101,7 +101,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Future<void> _openLogin() async {
     final done = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const LoginScreen(returnToCaller: true)),
+      MaterialPageRoute(
+        builder: (_) => const LoginScreen(returnToCaller: true),
+      ),
     );
     if (done == true && mounted) _finish();
   }
@@ -110,7 +112,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   /// l'inscription, quel que soit ce que l'utilisateur a tapé.
   String _toE164(String input) {
     final digits = input.replaceAll(RegExp(r'[^0-9]'), '');
-    final local = digits.length > 9 ? digits.substring(digits.length - 9) : digits;
+    final local = digits.length > 9
+        ? digits.substring(digits.length - 9)
+        : digits;
     return '+221$local';
   }
 
@@ -134,7 +138,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.check_circle_outline, color: AppTheme.primary),
+                      const Icon(
+                        Icons.check_circle_outline,
+                        color: AppTheme.primary,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(child: Text(widget.intro!)),
                     ],

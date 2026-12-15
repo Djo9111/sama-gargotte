@@ -4,10 +4,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// Jamais dans shared_preferences : ce serait un fichier XML en clair.
 class TokenStorage {
   TokenStorage({FlutterSecureStorage? storage})
-      : _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(),
-            );
+    : _storage =
+          storage ?? const FlutterSecureStorage(aOptions: AndroidOptions());
 
   static const _accessTokenKey = 'sg_access_token';
   static const _refreshTokenKey = 'sg_refresh_token';

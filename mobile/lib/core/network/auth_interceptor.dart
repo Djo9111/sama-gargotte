@@ -12,12 +12,16 @@ class AuthInterceptor extends Interceptor {
     required TokenStorage storage,
     required Dio plainDio,
     required void Function() onSessionExpired,
-  })  : _storage = storage,
-        _plainDio = plainDio,
-        _onSessionExpired = onSessionExpired;
+  }) : _storage = storage,
+       _plainDio = plainDio,
+       _onSessionExpired = onSessionExpired;
 
   static const _retriedKey = 'sg_retried';
-  static const _publicPaths = {'/auth/login', '/auth/register', '/auth/refresh'};
+  static const _publicPaths = {
+    '/auth/login',
+    '/auth/register',
+    '/auth/refresh',
+  };
 
   final TokenStorage _storage;
   final Dio _plainDio; // Dio sans intercepteur, pour éviter toute récursion
@@ -47,7 +51,8 @@ class AuthInterceptor extends Interceptor {
     ErrorInterceptorHandler handler,
   ) async {
     final request = err.requestOptions;
-    final isRetryable = err.response?.statusCode == 401 &&
+    final isRetryable =
+        err.response?.statusCode == 401 &&
         !_isPublic(request.path) &&
         request.extra[_retriedKey] != true;
 

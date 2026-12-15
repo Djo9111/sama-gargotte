@@ -27,7 +27,9 @@ class ApiException implements Exception {
       case DioExceptionType.sendTimeout:
         return ApiException(message: 'Le serveur met trop de temps à répondre');
       case DioExceptionType.connectionError:
-        return ApiException(message: 'Connexion impossible. Vérifiez votre réseau.');
+        return ApiException(
+          message: 'Connexion impossible. Vérifiez votre réseau.',
+        );
       default:
         return ApiException._fromResponse(error.response);
     }

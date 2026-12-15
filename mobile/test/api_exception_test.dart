@@ -29,14 +29,23 @@ void main() {
     final exception = ApiException.from(
       _httpError(422, {
         'detail': [
-          {'field': 'phone_number', 'message': 'Numéro de mobile sénégalais invalide'},
+          {
+            'field': 'phone_number',
+            'message': 'Numéro de mobile sénégalais invalide',
+          },
           {'field': 'password', 'message': 'Ce mot de passe est trop courant'},
         ],
       }),
     );
 
-    expect(exception.fieldErrors['phone_number'], 'Numéro de mobile sénégalais invalide');
-    expect(exception.fieldErrors['password'], 'Ce mot de passe est trop courant');
+    expect(
+      exception.fieldErrors['phone_number'],
+      'Numéro de mobile sénégalais invalide',
+    );
+    expect(
+      exception.fieldErrors['password'],
+      'Ce mot de passe est trop courant',
+    );
     expect(exception.message, 'Numéro de mobile sénégalais invalide');
   });
 
@@ -44,18 +53,26 @@ void main() {
     final exception = ApiException.from(
       _httpError(422, {
         'detail': [
-          {'field': null, 'message': 'Le mot de passe ne doit pas contenir votre numéro'},
+          {
+            'field': null,
+            'message': 'Le mot de passe ne doit pas contenir votre numéro',
+          },
         ],
       }),
     );
 
-    expect(exception.message, 'Le mot de passe ne doit pas contenir votre numéro');
+    expect(
+      exception.message,
+      'Le mot de passe ne doit pas contenir votre numéro',
+    );
     expect(exception.fieldErrors, isEmpty);
   });
 
   test('trop de tentatives', () {
     final exception = ApiException.from(
-      _httpError(429, {'detail': 'Trop de tentatives. Réessayez dans une minute.'}),
+      _httpError(429, {
+        'detail': 'Trop de tentatives. Réessayez dans une minute.',
+      }),
     );
 
     expect(exception.isRateLimited, isTrue);
@@ -74,7 +91,9 @@ void main() {
   });
 
   test('réponse inattendue du serveur', () {
-    final exception = ApiException.from(_httpError(500, {'detail': 'Erreur interne'}));
+    final exception = ApiException.from(
+      _httpError(500, {'detail': 'Erreur interne'}),
+    );
 
     expect(exception.message, 'Erreur interne');
     expect(exception.statusCode, 500);
