@@ -9,6 +9,7 @@ import '../../gargotes/data/gargotes_repository.dart';
 import '../../gargotes/models/gargote.dart';
 import '../../gargotes/screens/gargote_detail_screen.dart';
 import '../../gargotes/widgets/gargote_card.dart';
+import '../../welcome/switch_role_button.dart';
 
 /// Accueil client : les gargotes autour de soi et leur plat du jour.
 class HomeScreen extends StatefulWidget {
@@ -103,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sama Gargotte'),
-        actions: const [_AccountButton()],
+        actions: const [SwitchRoleButton(), _AccountButton()],
       ),
       body: RefreshIndicator(
         onRefresh: () => _load(refreshPosition: true),
