@@ -89,6 +89,20 @@ class AuthRepository {
     }
   }
 
+  /// Connexion avec le jeton d'identité obtenu de Google. Le serveur crée
+  /// le compte à la première connexion.
+  Future<void> loginWithGoogle(String idToken) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/auth/google',
+        data: {'id_token': idToken},
+      );
+      await _saveTokens(response.data!);
+    } on DioException catch (error) {
+      throw ApiException.from(error);
+    }
+  }
+
   Future<AuthUser> currentUser() async {
     try {
       final response = await _dio.get<Map<String, dynamic>>('/users/me');

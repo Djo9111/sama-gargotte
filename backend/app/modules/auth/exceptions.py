@@ -16,3 +16,11 @@ class InvalidCredentialsError(AuthError):
 
 class InvalidRefreshTokenError(AuthError):
     """Refresh token inconnu, expiré, révoqué ou réutilisé."""
+
+
+class GoogleSignInError(AuthError):
+    """Jeton Google invalide, expiré ou destiné à une autre application."""
+
+
+class GoogleSignInUnavailableError(AuthError):
+    """Connexion Google non configurée, ou Google injoignable."""

@@ -12,13 +12,15 @@ class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    phone_number: str
+    phone_number: str | None
+    email: str | None
     full_name: str
     is_phone_verified: bool
     created_at: datetime
 
 
 class DeleteAccountRequest(StrictModel):
-    """Confirmation par mot de passe avant suppression définitive."""
+    """Confirmation par mot de passe avant suppression définitive.
+    Un compte Google, sans mot de passe, n'a rien à confirmer."""
 
-    password: SecretStr
+    password: SecretStr | None = None

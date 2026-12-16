@@ -6,6 +6,7 @@ import '../../../core/widgets/ui_kit.dart';
 import '../auth_controller.dart';
 import 'login_screen.dart';
 import 'verify_phone_screen.dart';
+import '../widgets/google_sign_in_button.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key, this.returnToCaller = false, this.intro});
@@ -160,7 +161,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           decoration: InputDecoration(
                             labelText: 'Numéro de téléphone',
                             hintText: '77 123 45 67',
-                            helperText: 'Un code de vérification y sera envoyé',
+                            helperText: 'Il vous servira à vous connecter',
                             prefixIcon: const Icon(Icons.phone_outlined),
                             errorText: _fieldErrors['phone_number'],
                           ),
@@ -223,8 +224,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          "Votre numéro n'est communiqué qu'après vérification, "
-                          'à la seule personne concernée.',
+                          "Votre numéro sert uniquement à vous connecter : "
+                          "il n'est jamais affiché aux autres utilisateurs.",
                           style: TextStyle(
                             fontSize: 12.5,
                             color: AppTheme.inkSoft,
@@ -232,6 +233,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  GoogleSignInSection(
+                    onSignedIn: _finish,
+                    enabled: !_isSubmitting,
                   ),
                   const SizedBox(height: 10),
                   TextButton(

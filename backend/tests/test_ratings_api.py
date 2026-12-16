@@ -1,5 +1,6 @@
 import pytest
 
+from app.core.config import settings
 from app.modules.ratings.service import author_display_name
 
 from tests.helpers import API, create_account
@@ -78,10 +79,24 @@ def test_owner_cannot_rate_own_gargote(client):
     assert response.status_code == 403
 
 
-def test_unverified_account_cannot_rate(no_verification_client):
+def test_account_without_sms_code_can_rate(no_verification_client):
+    # Inscription sans code SMS : le compte peut noter tout de suite
+    client = no_verification_client
+    _, gargote_id = _gargote(client)
+    moussa = create_account(client, "772222222")
+
+    response = _rate(client, gargote_id, moussa, 5)
+
+    assert response.status_code == 200
+
+
+def test_unverified_account_cannot_rate_once_sms_is_back(no_verification_client, monkeypatch):
+    # Si la vérification par SMS est réactivée, les comptes créés sans code
+    # doivent d'abord vérifier leur numéro
     client = no_verification_client
     _, gargote_id = _gargote(client)
     unverified = create_account(client, "772222222")
+    monkeypatch.setattr(settings, "OTP_REQUIRED", True)
 
     response = _rate(client, gargote_id, unverified, 5)
 

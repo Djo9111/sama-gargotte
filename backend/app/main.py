@@ -14,6 +14,8 @@ from app.core.media import InvalidImageError, upload_root
 from app.core.rate_limit import limiter
 from app.core.schema_check import verify_database_schema
 from app.modules.auth.exceptions import (
+    GoogleSignInError,
+    GoogleSignInUnavailableError,
     InvalidCredentialsError,
     InvalidRefreshTokenError,
     PhoneAlreadyRegisteredError,
@@ -40,13 +42,6 @@ logger = logging.getLogger("sama_gargotte")
 async def lifespan(app: FastAPI):
     # Échouer au démarrage plutôt que de servir des 500 sur une table manquante
     verify_database_schema()
-
-    if not settings.OTP_REQUIRED:
-        # Visible à chaque démarrage, pour que le mode ne s'oublie pas
-        logger.warning(
-            "OTP_REQUIRED=false : les numéros de téléphone ne sont pas vérifiés. "
-            "À remettre à true dès qu'un fournisseur de SMS est branché."
-        )
 
     yield
 
@@ -135,6 +130,19 @@ async def invalid_credentials_handler(request: Request, exc: InvalidCredentialsE
         status.HTTP_401_UNAUTHORIZED,
         "Numéro ou mot de passe incorrect",
         headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+@app.exception_handler(GoogleSignInError)
+async def google_sign_in_handler(request: Request, exc: GoogleSignInError):
+    return _error(status.HTTP_401_UNAUTHORIZED, "Connexion Google refusée, réessayez")
+
+
+@app.exception_handler(GoogleSignInUnavailableError)
+async def google_unavailable_handler(request: Request, exc: GoogleSignInUnavailableError):
+    return _error(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "Connexion Google indisponible pour le moment",
     )
 
 

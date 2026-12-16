@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Request, status
 
 from app.core.config import settings
+from app.core.google_auth import verify_google_id_token
 from app.core.rate_limit import limiter
 from app.modules.auth import service
 from app.modules.auth.dependencies import CurrentUser, DbSession
 from app.modules.auth.schemas import (
+    GoogleLoginRequest,
     LoginRequest,
     PendingVerificationResponse,
     RefreshRequest,
@@ -64,6 +66,15 @@ def resend_code(request: Request, data: ResendCodeRequest, db: DbSession):
 @limiter.limit(settings.AUTH_RATE_LIMIT)
 def login(request: Request, data: LoginRequest, db: DbSession):
     return service.login(db, data)
+
+
+@router.post("/google", response_model=TokenResponse)
+@limiter.limit(settings.AUTH_RATE_LIMIT)
+def login_with_google(request: Request, data: GoogleLoginRequest, db: DbSession):
+    """« Continuer avec Google » : connexion, ou création du compte à la
+    première fois. L'appli envoie le jeton d'identité obtenu de Google."""
+    identity = verify_google_id_token(data.id_token.get_secret_value())
+    return service.login_with_google(db, identity)
 
 
 @router.post("/refresh", response_model=TokenResponse)

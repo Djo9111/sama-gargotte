@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, Integer, String, text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Enum, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.base_model import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -14,14 +14,24 @@ class UserRole(str, enum.Enum):
 
 class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "users"
+    __table_args__ = (
+        # Un compte doit pouvoir se connecter : numéro + mot de passe, ou Google
+        CheckConstraint(
+            "(phone_number IS NOT NULL AND hashed_password IS NOT NULL)"
+            " OR google_sub IS NOT NULL",
+            name="login_method",
+        ),
+    )
 
-    # Identité (minimum nécessaire)
-    phone_number: Mapped[str] = mapped_column(String(20), unique=True)
+    # Identité (minimum nécessaire). Un compte Google n'a ni numéro ni mot
+    # de passe : il est retrouvé par son identifiant Google.
+    phone_number: Mapped[str | None] = mapped_column(String(20), unique=True)
     email: Mapped[str | None] = mapped_column(String(254), unique=True)
     full_name: Mapped[str] = mapped_column(String(100))
 
     # Authentification
-    hashed_password: Mapped[str] = mapped_column(String(255))
+    hashed_password: Mapped[str | None] = mapped_column(String(255))
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     role: Mapped[UserRole] = mapped_column(
         Enum(
             UserRole,

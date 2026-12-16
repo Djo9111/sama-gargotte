@@ -53,10 +53,15 @@ class Settings(BaseSettings):
     OTP_MAX_PER_HOUR: int = Field(default=3, ge=1, le=10)
     SMS_PROVIDER: Literal["console"] = "console"
 
-    # Vérification du numéro à l'inscription. Désactivée tant qu'aucun
-    # fournisseur de SMS n'est branché : sans canal d'envoi, personne ne
-    # pourrait créer de compte.
-    OTP_REQUIRED: bool = True
+    # Vérification du numéro par code SMS à l'inscription. Désactivée par
+    # choix : l'inscription tient en un écran, sans attente ni coût d'envoi.
+    # Le mécanisme reste en place si l'on veut un jour vérifier les numéros.
+    OTP_REQUIRED: bool = False
+
+    # Connexion « Continuer avec Google » : identifiants client OAuth
+    # acceptés comme destinataires du jeton Google (l'identifiant du client
+    # « Application Web » passé à l'appli). Vide : connexion Google désactivée.
+    GOOGLE_CLIENT_IDS: list[str] = []
 
     # Adresse publique utilisée dans les liens de partage (/g/{id})
     PUBLIC_BASE_URL: str = "http://localhost:8000"

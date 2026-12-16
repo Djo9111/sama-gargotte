@@ -8,14 +8,16 @@ class AuthUser {
   });
 
   final String id;
-  final String phoneNumber;
+
+  /// Absent pour un compte créé avec Google
+  final String? phoneNumber;
   final String fullName;
   final bool isPhoneVerified;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
     return AuthUser(
       id: json['id'] as String,
-      phoneNumber: json['phone_number'] as String,
+      phoneNumber: json['phone_number'] as String?,
       fullName: json['full_name'] as String,
       isPhoneVerified: json['is_phone_verified'] as bool? ?? false,
     );

@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../auth_controller.dart';
 import 'register_screen.dart';
+import '../widgets/google_sign_in_button.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.returnToCaller = false});
@@ -106,10 +107,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Text(
                     'Li ngay lekk, ci sa gox.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppTheme.inkSoft,
-                      fontSize: 14.5,
-                    ),
+                    style: TextStyle(color: AppTheme.inkSoft, fontSize: 14.5),
                   ),
                   const SizedBox(height: 28),
                   Container(
@@ -191,6 +189,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ],
                     ),
+                  ),
+                  GoogleSignInSection(
+                    onSignedIn: _finish,
+                    enabled: !_isSubmitting,
                   ),
                   const SizedBox(height: 16),
                   TextButton(

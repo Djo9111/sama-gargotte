@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+import '../../core/config/app_config.dart';
+import '../../core/network/api_exception.dart';
 
 import '../../core/network/api_client.dart';
 import 'data/auth_repository.dart';
@@ -51,6 +55,35 @@ class AuthController extends ChangeNotifier {
     await _loadCurrentUser();
   }
 
+  /// « Continuer avec Google ». Retourne faux si l'utilisateur a fermé la
+  /// fenêtre de Google sans choisir de compte : ce n'est pas une erreur.
+  Future<bool> loginWithGoogle() async {
+    final google = GoogleSignIn.instance;
+    _googleReady ??= google.initialize(
+      serverClientId: AppConfig.googleServerClientId,
+    );
+
+    final String? idToken;
+    try {
+      await _googleReady;
+      final account = await google.authenticate();
+      idToken = account.authentication.idToken;
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) return false;
+      debugPrint('Connexion Google : ${error.code} ${error.description}');
+      throw ApiException(message: 'Connexion avec Google impossible');
+    }
+    if (idToken == null) {
+      throw ApiException(message: 'Connexion avec Google impossible');
+    }
+
+    await _repository.loginWithGoogle(idToken);
+    await _loadCurrentUser();
+    return true;
+  }
+
+  Future<void>? _googleReady;
+
   /// Demande d'inscription.
   ///
   /// Retourne vrai si un code doit être saisi. Si le serveur n'exige pas
@@ -88,6 +121,12 @@ class AuthController extends ChangeNotifier {
 
   Future<void> logout() async {
     await _repository.logout();
+    if (_googleReady != null) {
+      // Pour pouvoir choisir un autre compte Google à la prochaine connexion
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
+    }
     _setUnauthenticated();
   }
 

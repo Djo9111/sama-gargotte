@@ -5,6 +5,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.modules.gargotes.exceptions import GargoteNotFoundError
 from app.modules.gargotes.models import Gargote
 from app.modules.ratings.exceptions import RatingNotAllowedError, RatingNotFoundError
@@ -62,9 +63,9 @@ def rate(db: Session, user: User, gargote_id: uuid.UUID, data: RatingSet) -> MyR
 
     if gargote.owner_id == user.id:
         raise RatingNotAllowedError("Vous ne pouvez pas noter votre propre gargote")
-    if not user.is_phone_verified:
-        # Un numéro vérifié par SMS coûte quelque chose à obtenir : sans
-        # cela, une seule personne pourrait créer cent comptes et cent avis.
+    if settings.OTP_REQUIRED and not user.is_phone_verified:
+        # Seulement si la vérification par SMS est réactivée : un compte
+        # créé sans code doit alors d'abord vérifier son numéro.
         raise RatingNotAllowedError("Vérifiez votre numéro pour laisser un avis")
 
     # Une note par compte et par gargote : la seconde remplace la première

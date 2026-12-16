@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.google_auth import GoogleIdentity
 from app.core.security import (
     create_access_token,
     fake_password_verification,
@@ -22,6 +23,7 @@ from app.modules.auth.exceptions import (
 from app.modules.auth.models import RefreshToken
 from app.modules.auth.schemas import LoginRequest, RegisterRequest, TokenResponse
 from app.modules.users.models import User
+from app.shared.validators import normalize_full_name
 
 from app.modules.otp import service as otp_service
 from app.modules.otp.exceptions import InvalidOtpError
@@ -185,6 +187,12 @@ def authenticate(db: Session, data: LoginRequest) -> User:
         db.rollback()
         raise InvalidCredentialsError()
 
+    if user.hashed_password is None:
+        # Compte créé avec Google : il n'a pas de mot de passe
+        fake_password_verification()
+        db.rollback()
+        raise InvalidCredentialsError()
+
     is_valid, new_hash = verify_password(
         data.password.get_secret_value(), user.hashed_password
     )
@@ -213,6 +221,60 @@ def _register_failed_attempt(user: User, now: datetime) -> None:
     if user.failed_login_count >= MAX_FAILED_LOGIN_ATTEMPTS:
         user.locked_until = now + LOCKOUT_DURATION
         user.failed_login_count = 0
+
+
+def _display_name(identity: GoogleIdentity) -> str:
+    """Nom affiché à partir du profil Google. Les noms Google acceptent des
+    caractères que nos règles refusent (chiffres, émojis) : on se rabat sur
+    la partie de l'adresse avant le @, puis sur un nom générique."""
+    candidates = [identity.name or ""]
+    if identity.email:
+        candidates.append(identity.email.split("@")[0].replace(".", " "))
+    for candidate in candidates:
+        try:
+            return normalize_full_name(candidate[:100])
+        except ValueError:
+            continue
+    return "Client Sama Gargotte"
+
+
+def login_with_google(db: Session, identity: GoogleIdentity) -> TokenResponse:
+    """Connexion avec Google : le compte est retrouvé par son identifiant
+    Google, ou créé à la première connexion. Ni numéro, ni mot de passe."""
+    now = _now()
+    user = db.scalar(select(User).where(User.google_sub == identity.sub))
+
+    if user is None:
+        user = User(
+            google_sub=identity.sub,
+            email=identity.email,
+            full_name=_display_name(identity),
+            hashed_password=None,
+            last_login_at=now,
+        )
+        db.add(user)
+        try:
+            db.flush()
+        except IntegrityError:
+            # Deux premières connexions simultanées, ou adresse déjà prise
+            db.rollback()
+            user = db.scalar(select(User).where(User.google_sub == identity.sub))
+            if user is None:
+                user = User(
+                    google_sub=identity.sub,
+                    full_name=_display_name(identity),
+                    last_login_at=now,
+                )
+                db.add(user)
+                db.flush()
+    elif not user.is_active:
+        raise InvalidCredentialsError()
+    else:
+        user.last_login_at = now
+
+    tokens = _issue_tokens(db, user.id, family_id=uuid.uuid4())
+    db.commit()
+    return tokens
 
 
 def login(db: Session, data: LoginRequest) -> TokenResponse:

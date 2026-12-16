@@ -17,6 +17,7 @@ import '../models/my_gargote.dart';
 import 'gargote_form_screen.dart';
 import 'menu_item_sheet.dart';
 import 'photo_picker.dart';
+import '../../auth/widgets/google_sign_in_button.dart';
 
 /// Espace restaurateur : inscription de la gargote, gestion du plat du jour,
 /// du programme hebdomadaire et du menu.
@@ -293,10 +294,7 @@ class _OwnerScreenState extends State<OwnerScreen> {
                 BrandMark(size: 30),
                 SizedBox(width: 10),
                 Flexible(
-                  child: Text(
-                    'Ma gargote',
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: Text('Ma gargote', overflow: TextOverflow.ellipsis),
                 ),
               ],
             ),
@@ -958,8 +956,7 @@ class _TodayCard extends StatelessWidget {
               const SizedBox(height: 10),
               const AlertBanner(
                 tone: BannerTone.warning,
-                message:
-                    'Prévu au programme. Touchez « Disponible » dès qu\'il est prêt.',
+                message: 'Prévu au programme. Touchez « Disponible » dès qu\'il est prêt.',
               ),
             ],
             const SizedBox(height: 14),
@@ -1027,11 +1024,7 @@ class _StatusButton extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                size: 19,
-                color: selected ? Colors.white : color,
-              ),
+              Icon(icon, size: 19, color: selected ? Colors.white : color),
               const SizedBox(height: 4),
               Text(
                 status.label,
@@ -1164,10 +1157,7 @@ class _OwnerOnboardingCard extends StatelessWidget {
                       const SizedBox(height: 8),
                       const Text(
                         'Affichez votre plat du jour et recevez directement les appels des clients autour de vous.',
-                        style: TextStyle(
-                          color: AppTheme.inkSoft,
-                          height: 1.45,
-                        ),
+                        style: TextStyle(color: AppTheme.inkSoft, height: 1.45),
                       ),
                       const SizedBox(height: 18),
                       const _BenefitRow(
@@ -1192,6 +1182,8 @@ class _OwnerOnboardingCard extends StatelessWidget {
                           label: const Text('Inscrire ma gargote'),
                         )
                       else ...[
+                        // En premier : un seul geste, rien à retenir
+                        const GoogleSignInSection(separatorFirst: false),
                         FilledButton(
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(

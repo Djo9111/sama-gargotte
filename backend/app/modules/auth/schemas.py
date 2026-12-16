@@ -33,6 +33,12 @@ COMMON_PASSWORDS = frozenset(
 )
 
 
+class GoogleLoginRequest(StrictModel):
+    """Jeton d'identité renvoyé par Google à l'appli (un JWT signé)."""
+
+    id_token: SecretStr = Field(min_length=20, max_length=4096)
+
+
 class RegisterRequest(StrictModel):
     phone_number: str = Field(max_length=30)
     full_name: str = Field(max_length=150)

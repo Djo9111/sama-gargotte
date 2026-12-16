@@ -22,4 +22,5 @@ def delete_me(
     current_user: CurrentUser,
     db: DbSession,
 ) -> None:
-    service.delete_account(db, current_user, data.password.get_secret_value())
+    password = data.password.get_secret_value() if data.password else None
+    service.delete_account(db, current_user, password)
