@@ -1,6 +1,6 @@
 # Sama Gargotte
 
-*Li nga lekk, ci sa gox.* Les gargotes autour de toi et leur plat du jour.
+*Li ngay lekk, ci sa gox.* Les gargotes autour de toi et leur plat du jour.
 
 - `backend/` : API FastAPI, PostgreSQL + PostGIS, Alembic
 - `mobile/` : application Flutter (Android et iOS)
