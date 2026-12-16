@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../core/format.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/storage/app_role.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/screens/login_screen.dart';
 import '../../auth/screens/register_screen.dart';
@@ -16,8 +18,8 @@ import 'gargote_form_screen.dart';
 import 'menu_item_sheet.dart';
 import 'photo_picker.dart';
 
-/// Onglet « Ma gargote » : connexion, inscription de la gargote, puis
-/// gestion du plat du jour, du programme et du menu.
+/// Espace restaurateur : inscription de la gargote, gestion du plat du jour,
+/// du programme hebdomadaire et du menu.
 class OwnerScreen extends StatefulWidget {
   const OwnerScreen({super.key});
 
@@ -39,7 +41,6 @@ class _OwnerScreenState extends State<OwnerScreen> {
   void initState() {
     super.initState();
     _auth.addListener(_onAuthChanged);
-    // Après la première image : setState est interdit pendant initState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _onAuthChanged();
     });
@@ -55,7 +56,6 @@ class _OwnerScreenState extends State<OwnerScreen> {
     if (_auth.status == AuthStatus.authenticated) {
       if (!_loaded && !_loading) _load();
     } else {
-      // Déconnexion : on oublie la gargote du compte précédent
       setState(() {
         _gargote = null;
         _loaded = false;
@@ -82,8 +82,6 @@ class _OwnerScreenState extends State<OwnerScreen> {
     }
   }
 
-  /// Exécute une action du restaurateur, signale l'erreur éventuelle,
-  /// puis recharge la gargote pour afficher l'état réel du serveur.
   Future<void> _run(Future<void> Function() action, {String? done}) async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
@@ -132,7 +130,7 @@ class _OwnerScreenState extends State<OwnerScreen> {
   Future<void> _chooseToday(MyGargote gargote) async {
     final choice = await _pickDish(
       gargote,
-      title: 'Plat du jour',
+      title: 'Choisir le plat du jour',
       currentId: gargote.detail.todaySpecial?.menuItemId,
       noneLabel: 'Pas de plat du jour aujourd\'hui',
     );
@@ -151,9 +149,9 @@ class _OwnerScreenState extends State<OwnerScreen> {
   Future<void> _chooseWeekly(MyGargote gargote, int weekday) async {
     final choice = await _pickDish(
       gargote,
-      title: weekdayNames[weekday],
+      title: 'Plat du ${weekdayNames[weekday].toLowerCase()}',
       currentId: gargote.specialFor(weekday)?.menuItemId,
-      noneLabel: 'Pas de plat prévu ce jour',
+      noneLabel: 'Aucun plat prévu ce jour',
     );
     if (choice == null) return;
     final id = choice.menuItemId;
@@ -172,7 +170,10 @@ class _OwnerScreenState extends State<OwnerScreen> {
   Future<void> _changeItemPhoto(MenuItem item) async {
     final path = await pickPhoto(context);
     if (path == null) return;
-    await _run(() => _repository.uploadItemPhoto(item.id, path));
+    await _run(
+      () => _repository.uploadItemPhoto(item.id, path),
+      done: 'Photo du plat mise à jour',
+    );
   }
 
   Future<void> _setItemAvailable(MenuItem item, bool value) =>
@@ -189,35 +190,86 @@ class _OwnerScreenState extends State<OwnerScreen> {
       showDragHandle: true,
       isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.ink,
+                    letterSpacing: -0.3,
+                  ),
                 ),
               ),
-            ),
-            for (final item in gargote.detail.menuItems)
-              ListTile(
-                title: Text(item.name),
-                subtitle: Text(formatPrice(item.priceFcfa)),
-                trailing: item.id == currentId
-                    ? const Icon(Icons.check, color: AppTheme.primary)
-                    : null,
-                onTap: () => Navigator.of(context).pop(_DishChoice(item.id)),
-              ),
-            if (currentId != null)
-              ListTile(
-                leading: const Icon(Icons.block),
-                title: Text(noneLabel),
-                onTap: () => Navigator.of(context).pop(const _DishChoice(null)),
-              ),
-          ],
+              for (final item in gargote.detail.menuItems)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: GargotePhoto(
+                        url: item.photoUrl,
+                        icon: Icons.dinner_dining_outlined,
+                      ),
+                    ),
+                  ),
+                  title: Text(
+                    item.name,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    formatPrice(item.priceFcfa),
+                    style: const TextStyle(color: AppTheme.inkSoft),
+                  ),
+                  trailing: item.id == currentId
+                      ? const Icon(
+                          Icons.check_circle_rounded,
+                          color: AppTheme.primary,
+                        )
+                      : null,
+                  onTap: () => Navigator.of(context).pop(_DishChoice(item.id)),
+                ),
+              if (currentId != null) ...[
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                  child: Divider(),
+                ),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                  leading: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppTheme.soldOutSoft,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.remove_circle_outline_rounded,
+                      color: AppTheme.soldOut,
+                    ),
+                  ),
+                  title: Text(
+                    noneLabel,
+                    style: const TextStyle(
+                      color: AppTheme.soldOut,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onTap: () =>
+                      Navigator.of(context).pop(const _DishChoice(null)),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -235,12 +287,24 @@ class _OwnerScreenState extends State<OwnerScreen> {
         final gargote = _gargote;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Ma gargote'),
+            titleSpacing: 16,
+            title: const Row(
+              children: [
+                BrandMark(size: 30),
+                SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    'Ma gargote',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
             actions: [
               if (gargote != null) ...[
                 IconButton(
                   tooltip: 'Voir comme un client',
-                  icon: const Icon(Icons.visibility_outlined),
+                  icon: const Icon(Icons.visibility_outlined, size: 21),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) =>
@@ -250,31 +314,91 @@ class _OwnerScreenState extends State<OwnerScreen> {
                 ),
                 IconButton(
                   tooltip: 'Modifier la fiche',
-                  icon: const Icon(Icons.edit_outlined),
+                  icon: const Icon(Icons.edit_outlined, size: 21),
                   onPressed: _busy ? null : _openForm,
                 ),
               ],
               const SwitchRoleButton(),
               if (_auth.status == AuthStatus.authenticated)
-                PopupMenuButton<void>(
+                PopupMenuButton<String>(
                   tooltip: 'Mon compte',
-                  icon: const Icon(Icons.account_circle_outlined),
-                  itemBuilder: (_) => [
-                    PopupMenuItem<void>(
-                      enabled: false,
-                      child: Text(_auth.user?.fullName ?? ''),
+                  icon: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppTheme.primarySoft,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppTheme.primary.withValues(alpha: 0.2),
+                      ),
                     ),
-                    PopupMenuItem<void>(
-                      onTap: _auth.logout,
-                      child: const Text('Se déconnecter'),
+                    alignment: Alignment.center,
+                    child: Text(
+                      _initialOf(_auth.user?.fullName),
+                      style: const TextStyle(
+                        color: AppTheme.primary,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                  onSelected: (value) {
+                    if (value == 'switch') {
+                      AppRoleController.instance.choose(null);
+                    } else if (value == 'logout') {
+                      _auth.logout();
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem<String>(
+                      enabled: false,
+                      child: Text(
+                        _auth.user?.fullName ?? 'Mon compte',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem<String>(
+                      value: 'switch',
+                      child: Row(
+                        children: [
+                          Icon(Icons.swap_horiz_rounded, size: 18),
+                          SizedBox(width: 10),
+                          Text('Changer d\'espace'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem<String>(
+                      value: 'logout',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.logout_rounded,
+                            size: 18,
+                            color: AppTheme.soldOut,
+                          ),
+                          SizedBox(width: 10),
+                          Text(
+                            'Se déconnecter',
+                            style: TextStyle(color: AppTheme.soldOut),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
+              const SizedBox(width: 8),
             ],
             bottom: _busy
                 ? const PreferredSize(
                     preferredSize: Size.fromHeight(3),
-                    child: LinearProgressIndicator(minHeight: 3),
+                    child: LinearProgressIndicator(
+                      minHeight: 3,
+                      color: AppTheme.primary,
+                    ),
                   )
                 : null,
           ),
@@ -284,12 +408,20 @@ class _OwnerScreenState extends State<OwnerScreen> {
     );
   }
 
+  String _initialOf(String? name) {
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isEmpty) return 'R';
+    return trimmed.characters.first.toUpperCase();
+  }
+
   Widget _body() {
     switch (_auth.status) {
       case AuthStatus.checking:
-        return const Center(child: CircularProgressIndicator());
+        return const Center(
+          child: CircularProgressIndicator(color: AppTheme.primary),
+        );
       case AuthStatus.unauthenticated:
-        return const _SignInPrompt();
+        return const _OwnerOnboardingCard(isAuthenticated: false);
       case AuthStatus.authenticated:
         break;
     }
@@ -297,58 +429,35 @@ class _OwnerScreenState extends State<OwnerScreen> {
     final gargote = _gargote;
     if (gargote == null) {
       if (!_loaded) {
-        return Center(
-          child: _error == null
-              ? const CircularProgressIndicator()
-              : _Message(
-                  text: _error!,
-                  action: OutlinedButton(
-                    onPressed: _load,
-                    child: const Text('Réessayer'),
-                  ),
+        return _error == null
+            ? const Center(
+                child: CircularProgressIndicator(color: AppTheme.primary),
+              )
+            : EmptyStateView(
+                icon: Icons.cloud_off_outlined,
+                title: 'Chargement impossible',
+                message: _error!,
+                action: OutlinedButton.icon(
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Réessayer'),
                 ),
-        );
+              );
       }
-      return _Message(
-        icon: Icons.storefront,
-        title: 'Inscrivez votre gargote',
-        text:
-            'Les clients autour de vous verront votre plat du jour, '
-            'votre menu et pourront vous appeler.',
-        action: FilledButton(
-          onPressed: _openForm,
-          child: const Text('Inscrire ma gargote'),
-        ),
+      return _OwnerOnboardingCard(
+        isAuthenticated: true,
+        onCreateGargote: _openForm,
       );
     }
 
     return RefreshIndicator(
+      color: AppTheme.primary,
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
         children: [
-          _cover(gargote),
-          const SizedBox(height: 12),
-          Text(
-            gargote.detail.name,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-          ),
-          Text(
-            gargote.detail.quartier,
-            style: const TextStyle(color: AppTheme.inkSoft),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Visible par les clients'),
-            subtitle: Text(
-              gargote.isPublished
-                  ? 'Votre gargote apparaît dans les recherches'
-                  : 'Masquée : personne ne la voit',
-            ),
-            value: gargote.isPublished,
-            onChanged: _busy ? null : _setPublished,
-          ),
-          const SizedBox(height: 8),
+          _headerCard(gargote),
+          const SizedBox(height: 18),
           _TodayCard(
             special: gargote.detail.todaySpecial,
             hasMenu: gargote.detail.menuItems.isNotEmpty,
@@ -356,112 +465,372 @@ class _OwnerScreenState extends State<OwnerScreen> {
             onStatus: _setStatus,
             onChoose: () => _chooseToday(gargote),
           ),
-          const SizedBox(height: 24),
-          _SectionTitle('Programme de la semaine'),
-          const Text(
-            'Chaque matin, le plat du jour est repris de ce programme. '
-            'Il vous reste à confirmer sa disponibilité.',
-            style: TextStyle(color: AppTheme.inkSoft, fontSize: 13),
+          const SizedBox(height: 26),
+          const SectionHeader(title: 'Programme de la semaine'),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Text(
+              'Chaque matin, le plat prévu s\'affiche automatiquement. '
+              'Il vous suffit de confirmer qu\'il est disponible.',
+              style: TextStyle(color: AppTheme.inkSoft, fontSize: 13),
+            ),
           ),
-          const SizedBox(height: 4),
-          for (var weekday = 0; weekday < 7; weekday++)
-            _weeklyRow(gargote, weekday),
-          const SizedBox(height: 24),
-          _SectionTitle(
-            'Menu',
+          _weeklyCard(gargote),
+          const SizedBox(height: 26),
+          SectionHeader(
+            title: 'Menu',
+            count: gargote.detail.menuItems.length,
             trailing: TextButton.icon(
               onPressed: _busy ? null : () => _editItem(),
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.add_rounded, size: 19),
               label: const Text('Ajouter un plat'),
             ),
           ),
-          if (gargote.detail.menuItems.isEmpty)
-            const Text(
-              'Ajoutez vos plats : ils servent au plat du jour et au '
-              'programme de la semaine.',
-              style: TextStyle(color: AppTheme.inkSoft),
-            )
-          else
-            for (final item in gargote.detail.menuItems) _menuRow(item),
+          _menuCard(gargote.detail.menuItems),
         ],
       ),
     );
   }
 
-  Widget _cover(MyGargote gargote) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: AspectRatio(
-        aspectRatio: 16 / 9,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            GargotePhoto(url: gargote.detail.coverPhotoUrl),
-            Positioned(
-              right: 10,
-              bottom: 10,
-              child: FilledButton.tonalIcon(
-                onPressed: _busy ? null : _changeCover,
-                icon: const Icon(Icons.photo_camera_outlined),
-                label: Text(
-                  gargote.detail.coverPhotoUrl == null
-                      ? 'Ajouter une photo'
-                      : 'Changer la photo',
+  Widget _headerCard(MyGargote gargote) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.border),
+        boxShadow: AppTheme.softShadow,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: 16 / 8.5,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GargotePhoto(
+                  url: gargote.detail.coverPhotoUrl,
+                  useCoverFallback: true,
                 ),
-              ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Color(0x55000000)],
+                      stops: [0.45, 1.0],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 12,
+                  bottom: 12,
+                  child: Material(
+                    color: Colors.white.withValues(alpha: 0.94),
+                    borderRadius: BorderRadius.circular(24),
+                    child: InkWell(
+                      onTap: _busy ? null : _changeCover,
+                      borderRadius: BorderRadius.circular(24),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 7.5,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.photo_camera_outlined,
+                              size: 17,
+                              color: AppTheme.ink,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              gargote.detail.coverPhotoUrl == null
+                                  ? 'Ajouter une photo'
+                                  : 'Modifier la photo',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.ink,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        gargote.detail.name,
+                        style: const TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.ink,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.place_outlined,
+                            size: 14,
+                            color: AppTheme.inkSoft,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              gargote.detail.quartier,
+                              style: const TextStyle(
+                                color: AppTheme.inkSoft,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                RatingLabel(rating: gargote.detail.rating, compact: true),
+              ],
+            ),
+          ),
+          const Divider(indent: 16, endIndent: 16),
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            title: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: gargote.isPublished
+                        ? AppTheme.available
+                        : AppTheme.inkMuted,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'Visible par les clients',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                ),
+              ],
+            ),
+            subtitle: Text(
+              gargote.isPublished
+                  ? 'Votre gargote apparaît dans les recherches'
+                  : 'Masquée temporairement',
+              style: const TextStyle(fontSize: 12.5, color: AppTheme.inkSoft),
+            ),
+            value: gargote.isPublished,
+            onChanged: _busy ? null : _setPublished,
+          ),
+        ],
       ),
     );
   }
 
-  Widget _weeklyRow(MyGargote gargote, int weekday) {
+  Widget _weeklyCard(MyGargote gargote) {
+    final enabled = !_busy && gargote.detail.menuItems.isNotEmpty;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppTheme.border),
+        boxShadow: AppTheme.softShadow,
+      ),
+      child: Column(
+        children: [
+          for (var weekday = 0; weekday < 7; weekday++) ...[
+            if (weekday > 0) const Divider(indent: 16, endIndent: 16),
+            _weeklyRow(gargote, weekday, enabled: enabled),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _weeklyRow(MyGargote gargote, int weekday, {required bool enabled}) {
     final special = gargote.specialFor(weekday);
     final isToday = DateTime.now().weekday - 1 == weekday;
+
     return ListTile(
-      contentPadding: EdgeInsets.zero,
-      dense: true,
-      title: Text(
-        weekdayNames[weekday] + (isToday ? ' (aujourd\'hui)' : ''),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      enabled: enabled,
+      onTap: () => _chooseWeekly(gargote, weekday),
+      title: Row(
+        children: [
+          Text(
+            weekdayNames[weekday],
+            style: TextStyle(
+              fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+              color: AppTheme.ink,
+              fontSize: 14.5,
+            ),
+          ),
+          if (isToday) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppTheme.primarySoft,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                'Aujourd\'hui',
+                style: TextStyle(
+                  color: AppTheme.primary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+      subtitle: Text(
+        special?.name ?? 'Aucun plat prévu',
         style: TextStyle(
-          fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+          color: special != null ? AppTheme.inkSoft : AppTheme.inkMuted,
+          fontWeight: special != null ? FontWeight.w600 : FontWeight.w400,
+          fontSize: 13,
         ),
       ),
-      subtitle: Text(special?.name ?? 'Pas de plat prévu'),
-      trailing: const Icon(Icons.chevron_right),
-      enabled: !_busy && gargote.detail.menuItems.isNotEmpty,
-      onTap: () => _chooseWeekly(gargote, weekday),
+      trailing: const Icon(
+        Icons.chevron_right_rounded,
+        color: AppTheme.inkMuted,
+      ),
+    );
+  }
+
+  Widget _menuCard(List<MenuItem> items) {
+    if (items.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppTheme.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppTheme.border),
+        ),
+        child: Column(
+          children: [
+            const Icon(
+              Icons.restaurant_menu_rounded,
+              size: 28,
+              color: AppTheme.inkMuted,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Ajoutez vos plats habituels : ils serviront à définir le plat du jour et le programme de la semaine.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppTheme.inkSoft, fontSize: 13.5),
+            ),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _editItem(),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Ajouter mon premier plat'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppTheme.border),
+        boxShadow: AppTheme.softShadow,
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const Divider(indent: 16, endIndent: 16),
+            _menuRow(items[i]),
+          ],
+        ],
+      ),
     );
   }
 
   Widget _menuRow(MenuItem item) {
     return ListTile(
-      contentPadding: EdgeInsets.zero,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       leading: GestureDetector(
         onTap: _busy ? null : () => _changeItemPhoto(item),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: SizedBox(
-            width: 52,
-            height: 52,
-            child: item.photoUrl == null
-                ? Container(
-                    color: AppTheme.accentSoft,
-                    child: const Icon(
-                      Icons.add_a_photo_outlined,
-                      color: AppTheme.inkSoft,
-                    ),
-                  )
-                : GargotePhoto(url: item.photoUrl, icon: Icons.ramen_dining),
-          ),
+        child: Stack(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: 52,
+                height: 52,
+                child: item.photoUrl == null
+                    ? Container(
+                        color: AppTheme.surfaceMuted,
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          Icons.add_a_photo_outlined,
+                          color: AppTheme.inkSoft,
+                          size: 20,
+                        ),
+                      )
+                    : GargotePhoto(
+                        url: item.photoUrl,
+                        icon: Icons.dinner_dining_outlined,
+                      ),
+              ),
+            ),
+            if (item.photoUrl != null)
+              Positioned(
+                right: 2,
+                bottom: 2,
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.photo_camera_outlined,
+                    size: 11,
+                    color: AppTheme.ink,
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
-      title: Text(item.name),
+      title: Text(
+        item.name,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+      ),
       subtitle: Text(
         item.isAvailable
             ? formatPrice(item.priceFcfa)
-            : '${formatPrice(item.priceFcfa)} · indisponible',
+            : '${formatPrice(item.priceFcfa)} · Indisponible',
+        style: TextStyle(
+          color: item.isAvailable ? AppTheme.inkSoft : AppTheme.soldOut,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
       ),
       trailing: Switch(
         value: item.isAvailable,
@@ -474,13 +843,10 @@ class _OwnerScreenState extends State<OwnerScreen> {
 
 class _DishChoice {
   const _DishChoice(this.menuItemId);
-
-  /// Null : aucun plat.
   final String? menuItemId;
 }
 
-/// Plat du jour et les trois boutons de disponibilité : l'action de tous
-/// les jours, donc en haut et en gros.
+/// Contrôle quotidien du plat du jour et de sa disponibilité en un geste.
 class _TodayCard extends StatelessWidget {
   const _TodayCard({
     required this.special,
@@ -504,38 +870,67 @@ class _TodayCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppTheme.accentSoft,
-        borderRadius: BorderRadius.circular(16),
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.accent.withValues(alpha: 0.45)),
+        boxShadow: AppTheme.softShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'PLAT DU JOUR · ${today.toUpperCase()}',
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1,
-              color: AppTheme.primary,
-            ),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppTheme.primarySoft,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.local_fire_department_rounded,
+                      size: 13,
+                      color: AppTheme.primary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'PLAT DU JOUR · ${today.toUpperCase()}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.7,
+                        color: AppTheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              if (current != null) StatusBadge(special: current),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           if (current == null) ...[
             Text(
               hasMenu
-                  ? 'Aucun plat du jour aujourd\'hui.'
-                  : 'Ajoutez d\'abord vos plats au menu, plus bas.',
-              style: const TextStyle(fontStyle: FontStyle.italic),
+                  ? 'Aucun plat du jour sélectionné aujourd\'hui.'
+                  : 'Commencez par ajouter vos plats au menu ci-dessous.',
+              style: const TextStyle(color: AppTheme.inkSoft),
             ),
             if (hasMenu) ...[
-              const SizedBox(height: 10),
-              FilledButton(
+              const SizedBox(height: 14),
+              FilledButton.icon(
                 onPressed: busy ? null : onChoose,
-                child: const Text('Choisir le plat du jour'),
+                icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
+                label: const Text('Choisir le plat du jour'),
               ),
             ],
           ] else ...[
             Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
               children: [
                 Expanded(
                   child: Text(
@@ -543,22 +938,31 @@ class _TodayCard extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
+                      color: AppTheme.ink,
+                      letterSpacing: -0.3,
                     ),
                   ),
                 ),
-                StatusBadge(special: current),
+                const SizedBox(width: 8),
+                Text(
+                  formatPrice(current.priceFcfa),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.primary,
+                  ),
+                ),
               ],
             ),
-            Text(formatPrice(current.priceFcfa)),
             if (!current.isConfirmed) ...[
-              const SizedBox(height: 8),
-              const Text(
-                'Prévu au programme. Touchez « Disponible » pour le confirmer '
-                'aux clients.',
-                style: TextStyle(color: AppTheme.inkSoft, fontSize: 13),
+              const SizedBox(height: 10),
+              const AlertBanner(
+                tone: BannerTone.warning,
+                message:
+                    'Prévu au programme. Touchez « Disponible » dès qu\'il est prêt.',
               ),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Row(
               children: [
                 for (final status in SpecialStatus.values) ...[
@@ -574,12 +978,13 @@ class _TodayCard extends StatelessWidget {
                 ],
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton(
+              child: TextButton.icon(
                 onPressed: busy ? null : onChoose,
-                child: const Text('Changer de plat'),
+                icon: const Icon(Icons.swap_vert_rounded, size: 18),
+                label: const Text('Changer de plat'),
               ),
             ),
           ],
@@ -603,141 +1008,258 @@ class _StatusButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = statusColor(status);
-    final style = ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(56)),
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 4),
+    final soft = statusSoftColor(status);
+    final icon = statusIcon(status);
+
+    return Material(
+      color: selected ? color : soft.withValues(alpha: 0.55),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: selected ? color : color.withValues(alpha: 0.28),
+        ),
       ),
-    );
-    final label = Text(
-      status.label,
-      textAlign: TextAlign.center,
-      style: const TextStyle(fontWeight: FontWeight.w700),
-    );
-
-    if (selected) {
-      return FilledButton(
-        onPressed: onPressed,
-        style: style.copyWith(backgroundColor: WidgetStatePropertyAll(color)),
-        child: label,
-      );
-    }
-    return OutlinedButton(
-      onPressed: onPressed,
-      style: style.copyWith(
-        foregroundColor: WidgetStatePropertyAll(color),
-        side: WidgetStatePropertyAll(BorderSide(color: color)),
-      ),
-      child: label,
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text, {this.trailing});
-
-  final String text;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-          ),
-          ?trailing,
-        ],
-      ),
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({required this.text, this.icon, this.title, this.action});
-
-  final String text;
-  final IconData? icon;
-  final String? title;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) Icon(icon, size: 56, color: AppTheme.primary),
-            if (title != null) ...[
-              const SizedBox(height: 12),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 19,
+                color: selected ? Colors.white : color,
+              ),
+              const SizedBox(height: 4),
               Text(
-                title!,
+                status.label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : color,
                 ),
               ),
             ],
-            const SizedBox(height: 8),
-            Text(
-              text,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.inkSoft),
-            ),
-            if (action != null) ...[const SizedBox(height: 20), action!],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _SignInPrompt extends StatelessWidget {
-  const _SignInPrompt();
+/// Écran d'accueil sobre et éditorial de l'espace restaurateur (avant connexion
+/// ou avant création de la fiche gargote).
+class _OwnerOnboardingCard extends StatelessWidget {
+  const _OwnerOnboardingCard({
+    required this.isAuthenticated,
+    this.onCreateGargote,
+  });
+
+  final bool isAuthenticated;
+  final VoidCallback? onCreateGargote;
 
   @override
   Widget build(BuildContext context) {
-    return _Message(
-      icon: Icons.storefront,
-      title: 'Vous tenez une gargote ?',
-      text:
-          'Inscrivez-la gratuitement : les clients du quartier verront votre '
-          'plat du jour et pourront vous appeler.',
-      action: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          FilledButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const RegisterScreen(
-                  returnToCaller: true,
-                  intro:
-                      'Créez votre compte pour inscrire votre gargote. '
-                      'Le numéro sert à vous connecter.',
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppTheme.surface,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppTheme.border),
+              boxShadow: AppTheme.softShadow,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(
+                        AppTheme.heroAsset,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          color: AppTheme.primarySoft,
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.storefront_rounded,
+                            size: 48,
+                            color: AppTheme.primary,
+                          ),
+                        ),
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.transparent, Color(0x7718222D)],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 16,
+                        bottom: 14,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.storefront_rounded,
+                                size: 14,
+                                color: AppTheme.primary,
+                              ),
+                              SizedBox(width: 5),
+                              Text(
+                                'ESPACE RESTAURATEUR',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.7,
+                                  color: AppTheme.ink,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        isAuthenticated
+                            ? 'Inscrivez votre gargote'
+                            : 'Faites connaître votre gargote',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.ink,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Affichez votre plat du jour et recevez directement les appels des clients autour de vous.',
+                        style: TextStyle(
+                          color: AppTheme.inkSoft,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const _BenefitRow(
+                        icon: Icons.bolt_rounded,
+                        text: 'Disponibilité du plat mise à jour en un geste',
+                      ),
+                      const SizedBox(height: 10),
+                      const _BenefitRow(
+                        icon: Icons.near_me_outlined,
+                        text: 'Visible par les clients de votre quartier',
+                      ),
+                      const SizedBox(height: 10),
+                      const _BenefitRow(
+                        icon: Icons.call_outlined,
+                        text: 'Contact direct par téléphone et WhatsApp',
+                      ),
+                      const SizedBox(height: 24),
+                      if (isAuthenticated)
+                        FilledButton.icon(
+                          onPressed: onCreateGargote,
+                          icon: const Icon(Icons.add_business_outlined),
+                          label: const Text('Inscrire ma gargote'),
+                        )
+                      else ...[
+                        FilledButton(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const RegisterScreen(
+                                returnToCaller: true,
+                                intro:
+                                    'Créez votre compte pour inscrire votre gargote. '
+                                    'Votre numéro sert à vous connecter.',
+                              ),
+                            ),
+                          ),
+                          child: const Text('Créer mon compte gratuit'),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const LoginScreen(returnToCaller: true),
+                            ),
+                          ),
+                          child: const Text('J\'ai déjà un compte'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
-            child: const Text('Créer un compte'),
           ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const LoginScreen(returnToCaller: true),
-              ),
-            ),
-            child: const Text('J\'ai déjà un compte'),
-          ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+class _BenefitRow extends StatelessWidget {
+  const _BenefitRow({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: AppTheme.primarySoft,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 16, color: AppTheme.primary),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.ink,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

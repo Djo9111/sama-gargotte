@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../auth_controller.dart';
 
 class VerifyPhoneScreen extends StatefulWidget {
@@ -14,11 +15,7 @@ class VerifyPhoneScreen extends StatefulWidget {
     this.returnToCaller = false,
   });
 
-  /// Numéro déjà normalisé par le serveur au format +221XXXXXXXXX
   final String phoneNumber;
-
-  /// Vrai quand l'écran est ouvert par l'inscription, qui attend le
-  /// résultat pour décider où revenir.
   final bool returnToCaller;
 
   @override
@@ -30,6 +27,7 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
   static const _resendDelay = 60;
 
   final _codeController = TextEditingController();
+  final _focusNode = FocusNode();
 
   Timer? _timer;
   int _secondsLeft = _resendDelay;
@@ -41,17 +39,19 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
   void initState() {
     super.initState();
     _startCountdown(_resendDelay);
+    _focusNode.addListener(() {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
     _codeController.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
-  /// Le serveur impose un délai entre deux codes : le compte à rebours
-  /// évite de laisser l'utilisateur appuyer pour rien.
   void _startCountdown(int seconds) {
     _timer?.cancel();
     setState(() => _secondsLeft = seconds);
@@ -77,9 +77,6 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
         code: _codeController.text.trim(),
       );
 
-      // AuthGate affiche déjà l'accueil sous la pile d'écrans. Soit
-      // l'inscription attend ce résultat pour décider où revenir, soit on
-      // revient directement à la racine.
       if (mounted) {
         if (widget.returnToCaller) {
           Navigator.of(context).pop(true);
@@ -117,7 +114,6 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
       }
     } on ApiException catch (error) {
       if (!mounted) return;
-      // Le serveur indique combien de temps attendre
       _startCountdown(error.retryAfterSeconds ?? _resendDelay);
       setState(() => _error = error.message);
     } finally {
@@ -127,95 +123,188 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canSubmit =
-        _codeController.text.trim().length == _codeLength && !_isSubmitting;
+    final digits = _codeController.text.trim();
+    final canSubmit = digits.length == _codeLength && !_isSubmitting;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Vérification du numéro')),
+      appBar: AppBar(title: const Text('Vérification')),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 16),
-              Icon(
-                Icons.sms_outlined,
-                size: 56,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Entrez le code à $_codeLength chiffres',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Envoyé par SMS au ${widget.phoneNumber}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppTheme.inkSoft),
-              ),
-              const SizedBox(height: 32),
-              TextField(
-                controller: _codeController,
-                keyboardType: TextInputType.number,
-                textAlign: TextAlign.center,
-                autofocus: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                autofillHints: const [AutofillHints.oneTimeCode],
-                maxLength: _codeLength,
-                enabled: !_isSubmitting,
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 12,
-                ),
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(counterText: ''),
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => canSubmit ? _submit() : null,
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    borderRadius: BorderRadius.circular(12),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 68,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        color: AppTheme.primarySoft,
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.mark_chat_read_outlined,
+                        size: 32,
+                        color: AppTheme.primary,
+                      ),
+                    ),
                   ),
-                  child: Text(_error!),
-                ),
-              ],
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: canSubmit ? _submit : null,
-                child: _isSubmitting
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Entrez le code reçu par SMS',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ink,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Code à $_codeLength chiffres envoyé au ${widget.phoneNumber}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppTheme.inkSoft),
+                  ),
+                  const SizedBox(height: 28),
+                  // Champ unique superposé aux 6 cases : conserve le collage,
+                  // l'autocomplétion SMS et la saisie fluide sans saut de focus.
+                  GestureDetector(
+                    onTap: () => _focusNode.requestFocus(),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Row(
+                          children: [
+                            for (var i = 0; i < _codeLength; i++) ...[
+                              if (i > 0) const SizedBox(width: 8),
+                              Expanded(
+                                child: _OtpDigitBox(
+                                  digit: i < digits.length ? digits[i] : '',
+                                  isFocused:
+                                      _focusNode.hasFocus &&
+                                      (i == digits.length ||
+                                          (digits.length == _codeLength &&
+                                              i == _codeLength - 1)),
+                                  isFilled: i < digits.length,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                      )
-                    : const Text('Valider'),
+                        Opacity(
+                          opacity: 0.0,
+                          child: TextField(
+                            controller: _codeController,
+                            focusNode: _focusNode,
+                            keyboardType: TextInputType.number,
+                            autofocus: true,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            autofillHints: const [AutofillHints.oneTimeCode],
+                            maxLength: _codeLength,
+                            enabled: !_isSubmitting,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: const InputDecoration(counterText: ''),
+                            onChanged: (value) {
+                              setState(() {});
+                              if (value.trim().length == _codeLength) {
+                                _submit();
+                              }
+                            },
+                            onSubmitted: (_) => canSubmit ? _submit() : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 18),
+                    AlertBanner(message: _error!),
+                  ],
+                  const SizedBox(height: 28),
+                  FilledButton(
+                    onPressed: canSubmit ? _submit : null,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Valider le code'),
+                  ),
+                  const SizedBox(height: 14),
+                  TextButton.icon(
+                    onPressed:
+                        _secondsLeft > 0 || _isResending ? null : _resend,
+                    icon: Icon(
+                      _secondsLeft > 0
+                          ? Icons.timer_outlined
+                          : Icons.refresh_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      _secondsLeft > 0
+                          ? 'Renvoyer le code dans $_secondsLeft s'
+                          : 'Renvoyer un code',
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              TextButton(
-                onPressed: _secondsLeft > 0 || _isResending ? null : _resend,
-                child: Text(
-                  _secondsLeft > 0
-                      ? 'Renvoyer le code dans $_secondsLeft s'
-                      : 'Renvoyer le code',
-                ),
-              ),
-            ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OtpDigitBox extends StatelessWidget {
+  const _OtpDigitBox({
+    required this.digit,
+    required this.isFocused,
+    required this.isFilled,
+  });
+
+  final String digit;
+  final bool isFocused;
+  final bool isFilled;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      width: 48,
+      height: 58,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isFocused
+              ? AppTheme.primary
+              : isFilled
+              ? AppTheme.borderStrong
+              : AppTheme.border,
+          width: isFocused ? 1.8 : 1.0,
+        ),
+        boxShadow: isFocused ? AppTheme.softShadow : null,
+      ),
+      child: Text(
+        digit,
+        style: const TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          color: AppTheme.ink,
         ),
       ),
     );

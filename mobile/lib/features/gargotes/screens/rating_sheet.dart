@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/screens/login_screen.dart';
 import '../data/gargotes_repository.dart';
@@ -40,7 +41,14 @@ class _RatingSheet extends StatefulWidget {
 }
 
 class _RatingSheetState extends State<_RatingSheet> {
-  static const _labels = ['', 'Mauvais', 'Bof', 'Correct', 'Bon', 'Excellent'];
+  static const _labels = [
+    'Touchez une étoile pour noter',
+    'Mauvais',
+    'Moyen',
+    'Correct',
+    'Bon',
+    'Excellent',
+  ];
 
   final _repository = GargotesRepository();
   final _commentController = TextEditingController();
@@ -97,7 +105,6 @@ class _RatingSheetState extends State<_RatingSheet> {
         comment: comment.isEmpty ? null : comment,
       );
       if (!mounted) return;
-      // Récupéré avant de fermer : après pop, ce contexte n'existe plus
       final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop(true);
       messenger.showSnackBar(
@@ -129,17 +136,18 @@ class _RatingSheetState extends State<_RatingSheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      // Le clavier ne doit pas masquer le champ de commentaire
       padding: EdgeInsets.fromLTRB(
         20,
         0,
         20,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
+        24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: _loading
           ? const SizedBox(
-              height: 160,
-              child: Center(child: CircularProgressIndicator()),
+              height: 180,
+              child: Center(
+                child: CircularProgressIndicator(color: AppTheme.primary),
+              ),
             )
           : Column(
               mainAxisSize: MainAxisSize.min,
@@ -151,11 +159,13 @@ class _RatingSheetState extends State<_RatingSheet> {
                       : 'Noter ${widget.gargote.name}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.ink,
+                    letterSpacing: -0.3,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -166,21 +176,47 @@ class _RatingSheetState extends State<_RatingSheet> {
                         onPressed: _saving
                             ? null
                             : () => setState(() => _stars = i),
-                        icon: Icon(
-                          i <= _stars
-                              ? Icons.star_rounded
-                              : Icons.star_outline_rounded,
-                          color: AppTheme.accent,
+                        icon: AnimatedScale(
+                          scale: i == _stars ? 1.15 : 1.0,
+                          duration: const Duration(milliseconds: 140),
+                          child: Icon(
+                            i <= _stars
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            color: i <= _stars
+                                ? AppTheme.accent
+                                : AppTheme.borderStrong,
+                          ),
                         ),
                       ),
                   ],
                 ),
-                Text(
-                  _labels[_stars],
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppTheme.inkSoft),
+                Center(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _stars > 0
+                          ? AppTheme.accentSoft
+                          : AppTheme.surfaceMuted,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      _labels[_stars],
+                      style: TextStyle(
+                        color: _stars > 0
+                            ? AppTheme.primaryDark
+                            : AppTheme.inkSoft,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 TextField(
                   controller: _commentController,
                   enabled: !_saving,
@@ -189,33 +225,38 @@ class _RatingSheetState extends State<_RatingSheet> {
                   minLines: 2,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(
-                    hintText: 'Un commentaire ? (facultatif)',
+                    hintText: 'Un commentaire sur les plats ou l\'accueil ? (facultatif)',
                   ),
                 ),
                 if (_error != null) ...[
-                  Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
+                  AlertBanner(message: _error!),
+                  const SizedBox(height: 12),
                 ],
+                const SizedBox(height: 6),
                 FilledButton(
                   onPressed: _stars == 0 || _saving ? null : _save,
                   child: _saving
                       ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
-                      : const Text('Publier'),
+                      : const Text('Publier mon avis'),
                 ),
-                if (_hasExisting)
+                if (_hasExisting) ...[
+                  const SizedBox(height: 4),
                   TextButton(
                     onPressed: _saving ? null : _delete,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.soldOut,
+                    ),
                     child: const Text('Supprimer mon avis'),
                   ),
+                ],
               ],
             ),
     );

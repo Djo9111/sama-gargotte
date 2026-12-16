@@ -1,12 +1,11 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../core/storage/app_role.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/ui_kit.dart';
 
 /// Premier écran : on vient manger, ou on tient une gargote.
-/// Le choix oriente toute l'appli ; on peut en changer plus tard.
+/// Le choix oriente toute l'appli ; on peut en changer à tout moment.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -16,22 +15,20 @@ class WelcomeScreen extends StatefulWidget {
 
 class _WelcomeScreenState extends State<WelcomeScreen>
     with TickerProviderStateMixin {
-  // Entrée en scène, une seule fois
-  late final _intro = AnimationController(
+  late final AnimationController _intro = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1600),
+    duration: const Duration(milliseconds: 1100),
   )..forward();
 
-  // Plats qui flottent en fond, en boucle
-  late final _float = AnimationController(
+  late final AnimationController _ambient = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 6),
-  )..repeat();
+    duration: const Duration(seconds: 10),
+  )..repeat(reverse: true);
 
   @override
   void dispose() {
     _intro.dispose();
-    _float.dispose();
+    _ambient.dispose();
     super.dispose();
   }
 
@@ -46,36 +43,19 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    final logo = _step(0.0, 0.45, Curves.elasticOut);
-    final title = _step(0.15, 0.5);
-    final panel = _step(0.35, 0.75);
-    final firstCard = _step(0.5, 0.85);
-    final secondCard = _step(0.62, 1.0);
+    final logo = _step(0.0, 0.45, Curves.easeOutBack);
+    final title = _step(0.12, 0.55);
+    final panel = _step(0.28, 0.75);
+    final firstCard = _step(0.42, 0.88);
+    final secondCard = _step(0.54, 1.0);
 
     return Scaffold(
+      backgroundColor: AppTheme.primaryDark,
       body: Stack(
         children: [
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    AppTheme.accent,
-                    AppTheme.primary,
-                    AppTheme.primaryDark,
-                  ],
-                  stops: [0.0, 0.45, 1.0],
-                ),
-              ),
-            ),
-          ),
-          Positioned.fill(child: _FloatingFood(animation: _float)),
+          Positioned.fill(child: _HeroBackdrop(animation: _ambient)),
           SafeArea(
             bottom: false,
-            // Défilant si l'écran est trop court ; sinon les Spacer
-            // répartissent l'espace comme sur un grand écran
             child: LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(
                 child: ConstrainedBox(
@@ -84,54 +64,105 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                     child: Column(
                       children: [
                         const Spacer(),
-                        ScaleTransition(scale: logo, child: const _Logo()),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
+                        ScaleTransition(
+                          scale: logo,
+                          child: const BrandMark(size: 78, inverted: true),
+                        ),
+                        const SizedBox(height: 18),
                         _FadeSlide(
                           animation: title,
-                          child: const Column(
+                          child: Column(
                             children: [
-                              Text(
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.22),
+                                  ),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.place_outlined,
+                                      size: 13,
+                                      color: Colors.white,
+                                    ),
+                                    SizedBox(width: 5),
+                                    Flexible(
+                                      child: Text(
+                                        'CUISINE DE QUARTIER',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 1.1,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              const Text(
                                 'Sama Gargotte',
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 32,
                                   fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.5,
+                                  letterSpacing: -0.7,
                                 ),
                               ),
-                              SizedBox(height: 8),
+                              const SizedBox(height: 8),
                               Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 40),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 36,
+                                ),
                                 child: Text(
                                   'Le plat du jour du quartier,\nà portée de main',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 16,
-                                    height: 1.35,
+                                    color: Colors.white.withValues(alpha: 0.86),
+                                    fontSize: 15.5,
+                                    height: 1.4,
                                   ),
                                 ),
                               ),
                             ],
                           ),
                         ),
+                        const SizedBox(height: 20),
                         const Spacer(),
                         _FadeSlide(
                           animation: panel,
-                          offset: 0.25,
+                          offset: 0.2,
                           child: Container(
                             width: double.infinity,
                             padding: EdgeInsets.fromLTRB(
                               20,
-                              28,
+                              26,
                               20,
-                              24 + MediaQuery.paddingOf(context).bottom,
+                              22 + MediaQuery.paddingOf(context).bottom,
                             ),
                             decoration: const BoxDecoration(
                               color: AppTheme.sand,
                               borderRadius: BorderRadius.vertical(
                                 top: Radius.circular(32),
                               ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Color(0x33000000),
+                                  blurRadius: 32,
+                                  offset: Offset(0, -6),
+                                ),
+                              ],
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -139,16 +170,17 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                 const Text(
                                   'Vous venez pour…',
                                   style: TextStyle(
-                                    fontSize: 20,
+                                    fontSize: 19,
                                     fontWeight: FontWeight.w800,
                                     color: AppTheme.ink,
+                                    letterSpacing: -0.3,
                                   ),
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 14),
                                 _FadeSlide(
                                   animation: firstCard,
                                   child: _ChoiceCard(
-                                    emoji: '🍛',
+                                    icon: Icons.restaurant_rounded,
                                     title: 'Manger',
                                     subtitle:
                                         'Trouver le plat du jour près de moi',
@@ -161,7 +193,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                 _FadeSlide(
                                   animation: secondCard,
                                   child: _ChoiceCard(
-                                    emoji: '👩🏾‍🍳',
+                                    icon: Icons.storefront_rounded,
                                     title: 'J\'ai une gargote',
                                     subtitle:
                                         'Publier mon menu et mon plat du jour',
@@ -171,13 +203,26 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                   ),
                                 ),
                                 const SizedBox(height: 14),
-                                const Text(
-                                  'Vous pourrez changer à tout moment.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: AppTheme.inkSoft,
-                                    fontSize: 13,
-                                  ),
+                                const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.swap_horiz_rounded,
+                                      size: 15,
+                                      color: AppTheme.inkSoft,
+                                    ),
+                                    SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        'Vous pourrez changer à tout moment.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: AppTheme.inkSoft,
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -196,37 +241,69 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   }
 }
 
-class _Logo extends StatelessWidget {
-  const _Logo();
+/// Fond éditorial sobre avec léger mouvement respirant et voile dégradé chaud.
+class _HeroBackdrop extends StatelessWidget {
+  const _HeroBackdrop({required this.animation});
+
+  final Animation<double> animation;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 96,
-      height: 96,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(34),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x40000000),
-            blurRadius: 30,
-            offset: Offset(0, 14),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF9C3B22),
+                AppTheme.primaryDark,
+                Color(0xFF231612),
+              ],
+            ),
           ),
-        ],
-      ),
-      alignment: Alignment.center,
-      child: const Text('🍲', style: TextStyle(fontSize: 52)),
+        ),
+        AnimatedBuilder(
+          animation: animation,
+          builder: (context, child) => Transform.scale(
+            scale: 1.0 + (animation.value * 0.045),
+            child: child,
+          ),
+          child: Opacity(
+            opacity: 0.42,
+            child: Image.asset(
+              AppTheme.heroAsset,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                const Color(0xFF18222D).withValues(alpha: 0.35),
+                AppTheme.primaryDark.withValues(alpha: 0.68),
+                const Color(0xFF1A110E).withValues(alpha: 0.92),
+              ],
+              stops: const [0.0, 0.55, 1.0],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// Apparition en fondu, avec une légère montée.
 class _FadeSlide extends StatelessWidget {
   const _FadeSlide({
     required this.animation,
     required this.child,
-    this.offset = 0.3,
+    this.offset = 0.22,
   });
 
   final Animation<double> animation;
@@ -250,14 +327,14 @@ class _FadeSlide extends StatelessWidget {
 
 class _ChoiceCard extends StatefulWidget {
   const _ChoiceCard({
-    required this.emoji,
+    required this.icon,
     required this.title,
     required this.subtitle,
     required this.color,
     required this.onTap,
   });
 
-  final String emoji;
+  final IconData icon;
   final String title;
   final String subtitle;
   final Color color;
@@ -273,117 +350,89 @@ class _ChoiceCardState extends State<_ChoiceCard> {
   @override
   Widget build(BuildContext context) {
     return AnimatedScale(
-      scale: _pressed ? 0.96 : 1,
+      scale: _pressed ? 0.975 : 1,
       duration: const Duration(milliseconds: 120),
-      child: Material(
-        color: Colors.white,
-        elevation: _pressed ? 1 : 4,
-        shadowColor: widget.color.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(22),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: widget.onTap,
-          onHighlightChanged: (value) => setState(() => _pressed = value),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: widget.color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    widget.emoji,
-                    style: const TextStyle(fontSize: 32),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.title,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.subtitle,
-                        style: const TextStyle(color: AppTheme.inkSoft),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: widget.color,
-                  child: const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-              ],
-            ),
+      curve: Curves.easeOutCubic,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: _pressed
+                ? widget.color.withValues(alpha: 0.35)
+                : AppTheme.border,
           ),
+          boxShadow: AppTheme.softShadow,
         ),
-      ),
-    );
-  }
-}
-
-/// Plats en fond qui montent et descendent doucement, chacun à son rythme.
-class _FloatingFood extends StatelessWidget {
-  const _FloatingFood({required this.animation});
-
-  final Animation<double> animation;
-
-  static const _items = [
-    // emoji, x, y (fractions de l'écran), taille, déphasage
-    ('🍗', 0.08, 0.08, 40.0, 0.0),
-    ('🐟', 0.80, 0.06, 36.0, 0.3),
-    ('🥘', 0.86, 0.30, 44.0, 0.6),
-    ('🍚', 0.05, 0.34, 34.0, 0.15),
-    ('🌶️', 0.70, 0.44, 30.0, 0.8),
-    ('🥗', 0.18, 0.50, 32.0, 0.45),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: LayoutBuilder(
-        builder: (context, constraints) => AnimatedBuilder(
-          animation: animation,
-          builder: (context, _) {
-            final t = animation.value * 2 * math.pi;
-            return Stack(
-              children: [
-                for (final (emoji, x, y, size, phase) in _items)
-                  Positioned(
-                    left: x * constraints.maxWidth,
-                    top:
-                        y * constraints.maxHeight +
-                        math.sin(t + phase * 2 * math.pi) * 10,
-                    child: Transform.rotate(
-                      angle: math.sin(t + phase * 4) * 0.15,
-                      child: Opacity(
-                        opacity: 0.85,
-                        child: Text(emoji, style: TextStyle(fontSize: size)),
-                      ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: widget.onTap,
+            onHighlightChanged: (value) => setState(() => _pressed = value),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: widget.color.withValues(alpha: 0.11),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      widget.icon,
+                      color: widget.color,
+                      size: 26,
                     ),
                   ),
-              ],
-            );
-          },
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.title,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.ink,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          widget.subtitle,
+                          style: const TextStyle(
+                            color: AppTheme.inkSoft,
+                            fontSize: 13.5,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: widget.color.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.arrow_forward_rounded,
+                      color: widget.color,
+                      size: 18,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

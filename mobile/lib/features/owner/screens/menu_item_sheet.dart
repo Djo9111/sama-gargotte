@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../../gargotes/models/gargote.dart';
 import '../data/owner_repository.dart';
 
@@ -77,8 +79,7 @@ class _MenuItemSheetState extends State<_MenuItemSheet> {
       builder: (context) => AlertDialog(
         title: Text('Supprimer « ${widget.item!.name} » ?'),
         content: const Text(
-          'Le plat disparaît du menu, et du programme de la semaine '
-          's\'il y figure.',
+          'Ce plat sera retiré du menu ainsi que du programme de la semaine s\'il y figure.',
         ),
         actions: [
           TextButton(
@@ -87,6 +88,7 @@ class _MenuItemSheetState extends State<_MenuItemSheet> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.soldOut),
             child: const Text('Supprimer'),
           ),
         ],
@@ -120,7 +122,7 @@ class _MenuItemSheetState extends State<_MenuItemSheet> {
         20,
         0,
         20,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
+        24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: Form(
         key: _formKey,
@@ -131,9 +133,14 @@ class _MenuItemSheetState extends State<_MenuItemSheet> {
             Text(
               _isNew ? 'Nouveau plat' : 'Modifier le plat',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+                letterSpacing: -0.3,
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextFormField(
               controller: _name,
               enabled: !_saving,
@@ -143,11 +150,14 @@ class _MenuItemSheetState extends State<_MenuItemSheet> {
               decoration: const InputDecoration(
                 labelText: 'Nom du plat',
                 hintText: 'Thiéboudiène',
+                prefixIcon: Icon(Icons.dinner_dining_outlined),
+                counterText: '',
               ),
               validator: (value) => (value == null || value.trim().isEmpty)
                   ? 'Obligatoire'
                   : null,
             ),
+            const SizedBox(height: 14),
             TextFormField(
               controller: _price,
               enabled: !_saving,
@@ -155,11 +165,12 @@ class _MenuItemSheetState extends State<_MenuItemSheet> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(
                 labelText: 'Prix',
+                prefixIcon: Icon(Icons.payments_outlined),
                 suffixText: 'FCFA',
               ),
               validator: _validatePrice,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             TextFormField(
               controller: _description,
               enabled: !_saving,
@@ -168,31 +179,37 @@ class _MenuItemSheetState extends State<_MenuItemSheet> {
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 labelText: 'Description (facultatif)',
-                hintText: 'Riz au poisson, légumes',
+                hintText: 'Riz au poisson, légumes frais',
               ),
             ),
             if (_error != null) ...[
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
+              AlertBanner(message: _error!),
+              const SizedBox(height: 12),
             ],
+            const SizedBox(height: 6),
             FilledButton(
               onPressed: _saving ? null : _save,
               child: _saving
                   ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
                   : Text(_isNew ? 'Ajouter au menu' : 'Enregistrer'),
             ),
-            if (!_isNew)
-              TextButton(
+            if (!_isNew) ...[
+              const SizedBox(height: 4),
+              TextButton.icon(
                 onPressed: _saving ? null : _delete,
-                child: const Text('Supprimer ce plat'),
+                style: TextButton.styleFrom(foregroundColor: AppTheme.soldOut),
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                label: const Text('Supprimer ce plat'),
               ),
+            ],
           ],
         ),
       ),

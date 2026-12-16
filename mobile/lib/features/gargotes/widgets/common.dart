@@ -4,7 +4,7 @@ import '../../../core/format.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/gargote.dart';
 
-/// Étoiles en lecture seule, demi-étoile comprise : 4,5 → ★★★★⯪.
+/// Étoiles vectorielles en lecture seule, demi-étoile comprise.
 class StarRow extends StatelessWidget {
   const StarRow({super.key, required this.value, this.size = 16});
 
@@ -31,7 +31,7 @@ class StarRow extends StatelessWidget {
   }
 }
 
-/// « ★ 4,5 (32 avis) », ou « Pas encore d'avis ».
+/// Note moyenne et nombre d'avis, ou mention discrète quand il n'y en a pas.
 class RatingLabel extends StatelessWidget {
   const RatingLabel({super.key, required this.rating, this.compact = false});
 
@@ -42,23 +42,66 @@ class RatingLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final average = rating.average;
     if (average == null) {
+      if (compact) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceMuted,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: const Text(
+            'Nouveau',
+            style: TextStyle(
+              color: AppTheme.inkSoft,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        );
+      }
       return const Text(
         'Pas encore d\'avis',
         style: TextStyle(color: AppTheme.inkSoft, fontSize: 13),
       );
     }
 
+    if (compact) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          color: AppTheme.accentSoft,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.star_rounded, size: 14, color: AppTheme.accent),
+            const SizedBox(width: 3),
+            Text(
+              formatRating(average),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (compact)
-          const Icon(Icons.star_rounded, size: 16, color: AppTheme.accent)
-        else
-          StarRow(value: average),
-        const SizedBox(width: 4),
+        StarRow(value: average),
+        const SizedBox(width: 6),
         Text(
           '${formatRating(average)} (${rating.count} avis)',
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.ink,
+          ),
         ),
       ],
     );
@@ -71,7 +114,19 @@ Color statusColor(SpecialStatus status) => switch (status) {
   SpecialStatus.soldOut => AppTheme.soldOut,
 };
 
-/// Pastille de disponibilité du plat du jour.
+Color statusSoftColor(SpecialStatus status) => switch (status) {
+  SpecialStatus.available => AppTheme.availableSoft,
+  SpecialStatus.almostGone => AppTheme.almostGoneSoft,
+  SpecialStatus.soldOut => AppTheme.soldOutSoft,
+};
+
+IconData statusIcon(SpecialStatus status) => switch (status) {
+  SpecialStatus.available => Icons.check_circle_rounded,
+  SpecialStatus.almostGone => Icons.timelapse_rounded,
+  SpecialStatus.soldOut => Icons.remove_circle_outline_rounded,
+};
+
+/// Pastille de disponibilité du plat du jour avec icône vectorielle.
 class StatusBadge extends StatelessWidget {
   const StatusBadge({super.key, required this.special});
 
@@ -79,32 +134,32 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Plat du programme non confirmé : on ne promet pas qu'il est prêt
-    final color = special.isConfirmed
-        ? statusColor(special.status)
-        : AppTheme.inkSoft;
-    final label = special.isConfirmed ? special.status.label : 'Prévu';
+    final confirmed = special.isConfirmed;
+    final fg = confirmed ? statusColor(special.status) : AppTheme.inkSoft;
+    final bg = confirmed
+        ? statusSoftColor(special.status)
+        : AppTheme.surfaceMuted;
+    final icon = confirmed
+        ? statusIcon(special.status)
+        : Icons.schedule_rounded;
+    final label = confirmed ? special.status.label : 'Prévu';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: bg,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
+          Icon(icon, size: 13, color: fg),
+          const SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(
-              color: color,
-              fontSize: 12,
+              color: fg,
+              fontSize: 11.5,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -114,35 +169,52 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-/// Photo distante avec un fond de remplacement, pendant le chargement
-/// comme en cas d'absence ou d'erreur.
+/// Photo distante avec fondu doux et visuel éditorial de remplacement.
 class GargotePhoto extends StatelessWidget {
   const GargotePhoto({
     super.key,
     required this.url,
-    this.icon = Icons.restaurant,
+    this.icon = Icons.restaurant_rounded,
+    this.useCoverFallback = false,
   });
 
   final String? url;
   final IconData icon;
 
+  /// Vrai pour les couvertures de gargote : affiche le visuel éditorial sobre
+  /// lorsqu'aucune photo n'a encore été envoyée.
+  final bool useCoverFallback;
+
   @override
   Widget build(BuildContext context) {
-    final placeholder = Container(
-      color: AppTheme.accentSoft,
+    final iconPlaceholder = Container(
+      color: AppTheme.surfaceMuted,
       alignment: Alignment.center,
-      child: Icon(icon, color: AppTheme.accent, size: 36),
+      child: Icon(icon, color: AppTheme.inkMuted, size: 28),
     );
 
+    final fallback = useCoverFallback
+        ? Image.asset(
+            AppTheme.coverFallbackAsset,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => iconPlaceholder,
+          )
+        : iconPlaceholder;
+
     final link = url;
-    if (link == null) return placeholder;
+    if (link == null || link.isEmpty) return fallback;
 
     return Image.network(
       link,
       fit: BoxFit.cover,
-      loadingBuilder: (context, child, progress) =>
-          progress == null ? child : placeholder,
-      errorBuilder: (context, error, stackTrace) => placeholder,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded) return child;
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          child: frame != null ? child : fallback,
+        );
+      },
+      errorBuilder: (_, _, _) => fallback,
     );
   }
 }
