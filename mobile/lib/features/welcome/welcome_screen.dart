@@ -382,11 +382,7 @@ class _ChoiceCardState extends State<_ChoiceCard> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                     alignment: Alignment.center,
-                    child: Icon(
-                      widget.icon,
-                      color: widget.color,
-                      size: 26,
-                    ),
+                    child: Icon(widget.icon, color: widget.color, size: 26),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

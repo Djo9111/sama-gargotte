@@ -98,8 +98,7 @@ class _GargoteFormScreenState extends State<GargoteFormScreen> {
     if (!_formKey.currentState!.validate()) return;
     if (_latitude == null || _longitude == null) {
       setState(
-        () => _error =
-            'Relevez la position de la gargote pour que les clients la trouvent.',
+        () => _error = 'Relevez la position de la gargote pour que les clients la trouvent.',
       );
       return;
     }

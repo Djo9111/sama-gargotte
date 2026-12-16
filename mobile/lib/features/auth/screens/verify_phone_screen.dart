@@ -244,8 +244,9 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                   ),
                   const SizedBox(height: 14),
                   TextButton.icon(
-                    onPressed:
-                        _secondsLeft > 0 || _isResending ? null : _resend,
+                    onPressed: _secondsLeft > 0 || _isResending
+                        ? null
+                        : _resend,
                     icon: Icon(
                       _secondsLeft > 0
                           ? Icons.timer_outlined

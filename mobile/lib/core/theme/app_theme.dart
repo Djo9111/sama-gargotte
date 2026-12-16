@@ -38,11 +38,7 @@ class AppTheme {
 
   // Ombres douces et sobres
   static const List<BoxShadow> softShadow = [
-    BoxShadow(
-      color: Color(0x0B18222D),
-      blurRadius: 18,
-      offset: Offset(0, 6),
-    ),
+    BoxShadow(color: Color(0x0B18222D), blurRadius: 18, offset: Offset(0, 6)),
   ];
 
   static ThemeData get light {
@@ -111,7 +107,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surface,
-        hintStyle: const TextStyle(color: inkMuted, fontWeight: FontWeight.w400),
+        hintStyle: const TextStyle(
+          color: inkMuted,
+          fontWeight: FontWeight.w400,
+        ),
         labelStyle: const TextStyle(color: inkSoft),
         helperStyle: const TextStyle(color: inkSoft, fontSize: 12),
         prefixIconColor: inkSoft,
@@ -185,10 +184,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(

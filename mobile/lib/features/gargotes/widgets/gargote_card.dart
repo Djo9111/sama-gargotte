@@ -72,7 +72,10 @@ class GargoteCard extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              RatingLabel(rating: gargote.rating, compact: true),
+                              RatingLabel(
+                                rating: gargote.rating,
+                                compact: true,
+                              ),
                             ],
                           ),
                           const SizedBox(height: 3),

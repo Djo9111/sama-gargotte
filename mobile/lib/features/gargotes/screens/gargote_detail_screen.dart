@@ -131,10 +131,7 @@ class _GargoteDetailScreenState extends State<GargoteDetailScreen> {
                   const SizedBox(height: 22),
                   _TodaySpecialCard(special: gargote.todaySpecial),
                   const SizedBox(height: 26),
-                  SectionHeader(
-                    title: 'Menu',
-                    count: gargote.menuItems.length,
-                  ),
+                  SectionHeader(title: 'Menu', count: gargote.menuItems.length),
                   _menuSection(gargote.menuItems),
                   const SizedBox(height: 26),
                   _reviewsSection(gargote),
@@ -178,10 +175,7 @@ class _GargoteDetailScreenState extends State<GargoteDetailScreen> {
         background: Stack(
           fit: StackFit.expand,
           children: [
-            GargotePhoto(
-              url: gargote.coverPhotoUrl,
-              useCoverFallback: true,
-            ),
+            GargotePhoto(url: gargote.coverPhotoUrl, useCoverFallback: true),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -480,9 +474,7 @@ class _ContactButton extends StatelessWidget {
       color: primary ? AppTheme.primary : AppTheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: primary ? AppTheme.primary : AppTheme.border,
-        ),
+        side: BorderSide(color: primary ? AppTheme.primary : AppTheme.border),
       ),
       child: InkWell(
         onTap: onPressed,

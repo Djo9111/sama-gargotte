@@ -5,11 +5,7 @@ import '../theme/app_theme.dart';
 /// Emblème vectoriel de Sama Gargotte (zéro emoji).
 /// S'adapte aux fonds sombres (`inverted: true`) comme aux fonds clairs.
 class BrandMark extends StatelessWidget {
-  const BrandMark({
-    super.key,
-    this.size = 76,
-    this.inverted = false,
-  });
+  const BrandMark({super.key, this.size = 76, this.inverted = false});
 
   final double size;
   final bool inverted;
@@ -45,11 +41,7 @@ class BrandMark extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Icon(
-            Icons.soup_kitchen_rounded,
-            size: size * 0.48,
-            color: iconColor,
-          ),
+          Icon(Icons.soup_kitchen_rounded, size: size * 0.48, color: iconColor),
           Positioned(
             top: size * 0.18,
             right: size * 0.2,
@@ -137,9 +129,10 @@ class _ShimmerPulseState extends State<ShimmerPulse>
   @override
   Widget build(BuildContext context) {
     return FadeTransition(
-      opacity: Tween<double>(begin: 0.45, end: 0.95).animate(
-        CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-      ),
+      opacity: Tween<double>(
+        begin: 0.45,
+        end: 0.95,
+      ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut)),
       child: widget.child,
     );
   }
@@ -361,10 +354,7 @@ class EmptyStateView extends StatelessWidget {
                 height: 1.45,
               ),
             ),
-            if (action != null) ...[
-              const SizedBox(height: 20),
-              action!,
-            ],
+            if (action != null) ...[const SizedBox(height: 20), action!],
           ],
         ),
       ),

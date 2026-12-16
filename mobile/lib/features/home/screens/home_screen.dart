@@ -121,10 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
             BrandMark(size: 32),
             SizedBox(width: 10),
             Flexible(
-              child: Text(
-                'Sama Gargotte',
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text('Sama Gargotte', overflow: TextOverflow.ellipsis),
             ),
           ],
         ),
