@@ -110,7 +110,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Créer un compte')),
+      appBar: AppBar(),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -120,6 +120,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const Text('Créer un compte', style: AppTheme.display),
+                  const SizedBox(height: 20),
                   if (widget.intro != null) ...[
                     AlertBanner(
                       message: widget.intro!,
@@ -128,89 +130,75 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     const SizedBox(height: 18),
                   ],
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surface,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: AppTheme.border),
-                      boxShadow: AppTheme.softShadow,
+                  TextField(
+                    controller: _nameController,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    enabled: !_isSubmitting,
+                    decoration: InputDecoration(
+                      labelText: 'Nom complet',
+                      prefixIcon: const Icon(
+                        Icons.person_outline_rounded,
+                      ),
+                      errorText: _fieldErrors['full_name'],
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TextField(
-                          controller: _nameController,
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.next,
-                          enabled: !_isSubmitting,
-                          decoration: InputDecoration(
-                            labelText: 'Nom complet',
-                            prefixIcon: const Icon(
-                              Icons.person_outline_rounded,
-                            ),
-                            errorText: _fieldErrors['full_name'],
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: _phoneController,
-                          keyboardType: TextInputType.phone,
-                          textInputAction: TextInputAction.next,
-                          enabled: !_isSubmitting,
-                          decoration: InputDecoration(
-                            labelText: 'Numéro de téléphone',
-                            hintText: '77 123 45 67',
-                            helperText: 'Il vous servira à vous connecter',
-                            prefixIcon: const Icon(Icons.phone_outlined),
-                            errorText: _fieldErrors['phone_number'],
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: _passwordController,
-                          obscureText: !_showPassword,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          enabled: !_isSubmitting,
-                          onSubmitted: (_) => _submit(),
-                          decoration: InputDecoration(
-                            labelText: 'Mot de passe',
-                            helperText: '10 caractères minimum',
-                            prefixIcon: const Icon(Icons.lock_outline_rounded),
-                            errorText: _fieldErrors['password'],
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _showPassword
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                              ),
-                              onPressed: () => setState(
-                                () => _showPassword = !_showPassword,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (_generalError != null) ...[
-                          const SizedBox(height: 16),
-                          AlertBanner(message: _generalError!),
-                        ],
-                        const SizedBox(height: 22),
-                        FilledButton(
-                          onPressed: _isSubmitting ? null : _submit,
-                          child: _isSubmitting
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Text('Créer mon compte'),
-                        ),
-                      ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _phoneController,
+                    keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.next,
+                    enabled: !_isSubmitting,
+                    decoration: InputDecoration(
+                      labelText: 'Numéro de téléphone',
+                      hintText: '77 123 45 67',
+                      helperText: 'Il vous servira à vous connecter',
+                      prefixIcon: const Icon(Icons.phone_outlined),
+                      errorText: _fieldErrors['phone_number'],
                     ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _passwordController,
+                    obscureText: !_showPassword,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    enabled: !_isSubmitting,
+                    onSubmitted: (_) => _submit(),
+                    decoration: InputDecoration(
+                      labelText: 'Mot de passe',
+                      helperText: '10 caractères minimum',
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                      errorText: _fieldErrors['password'],
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _showPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                        onPressed: () => setState(
+                          () => _showPassword = !_showPassword,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_generalError != null) ...[
+                    const SizedBox(height: 16),
+                    AlertBanner(message: _generalError!),
+                  ],
+                  const SizedBox(height: 22),
+                  FilledButton(
+                    onPressed: _isSubmitting ? null : _submit,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Créer mon compte'),
                   ),
                   const SizedBox(height: 14),
                   const Row(
@@ -227,7 +215,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           "Votre numéro sert uniquement à vous connecter : "
                           "il n'est jamais affiché aux autres utilisateurs.",
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 12,
                             color: AppTheme.inkSoft,
                           ),
                         ),

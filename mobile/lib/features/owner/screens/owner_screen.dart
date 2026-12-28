@@ -36,6 +36,7 @@ class _OwnerScreenState extends State<OwnerScreen> {
   bool _loaded = false;
   bool _loading = false;
   bool _busy = false;
+  int _tab = 0;
   String? _error;
 
   @override
@@ -201,7 +202,8 @@ class _OwnerScreenState extends State<OwnerScreen> {
                 child: Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 19,
+                    fontFamily: AppTheme.fontDisplay,
+                    fontSize: 20,
                     fontWeight: FontWeight.w800,
                     color: AppTheme.ink,
                     letterSpacing: -0.3,
@@ -218,7 +220,8 @@ class _OwnerScreenState extends State<OwnerScreen> {
                       height: 44,
                       child: GargotePhoto(
                         url: item.photoUrl,
-                        icon: Icons.dinner_dining_outlined,
+                        dishName: item.name,
+                        seed: item.id,
                       ),
                     ),
                   ),
@@ -289,20 +292,15 @@ class _OwnerScreenState extends State<OwnerScreen> {
         return Scaffold(
           appBar: AppBar(
             titleSpacing: 16,
-            title: const Row(
-              children: [
-                BrandMark(size: 30),
-                SizedBox(width: 10),
-                Flexible(
-                  child: Text('Ma gargote', overflow: TextOverflow.ellipsis),
-                ),
-              ],
+            title: Text(
+              gargote?.detail.name ?? 'Ma gargote',
+              overflow: TextOverflow.ellipsis,
             ),
             actions: [
-              if (gargote != null) ...[
+              if (gargote != null)
                 IconButton(
                   tooltip: 'Voir comme un client',
-                  icon: const Icon(Icons.visibility_outlined, size: 21),
+                  icon: const Icon(Icons.visibility_outlined, size: 22),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) =>
@@ -310,13 +308,8 @@ class _OwnerScreenState extends State<OwnerScreen> {
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Modifier la fiche',
-                  icon: const Icon(Icons.edit_outlined, size: 21),
-                  onPressed: _busy ? null : _openForm,
-                ),
-              ],
-              const SwitchRoleButton(),
+              if (_auth.status == AuthStatus.unauthenticated)
+                const SwitchRoleButton(),
               if (_auth.status == AuthStatus.authenticated)
                 PopupMenuButton<String>(
                   tooltip: 'Mon compte',
@@ -336,12 +329,14 @@ class _OwnerScreenState extends State<OwnerScreen> {
                       style: const TextStyle(
                         color: AppTheme.primary,
                         fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
+                        fontSize: 14,
                       ),
                     ),
                   ),
                   onSelected: (value) {
-                    if (value == 'switch') {
+                    if (value == 'edit') {
+                      _openForm();
+                    } else if (value == 'switch') {
                       AppRoleController.instance.choose(null);
                     } else if (value == 'logout') {
                       _auth.logout();
@@ -359,6 +354,18 @@ class _OwnerScreenState extends State<OwnerScreen> {
                       ),
                     ),
                     const PopupMenuDivider(),
+                    if (gargote != null)
+                      PopupMenuItem<String>(
+                        value: 'edit',
+                        enabled: !_busy,
+                        child: const Row(
+                          children: [
+                            Icon(Icons.edit_outlined, size: 18),
+                            SizedBox(width: 10),
+                            Text('Modifier la fiche'),
+                          ],
+                        ),
+                      ),
                     const PopupMenuItem<String>(
                       value: 'switch',
                       child: Row(
@@ -401,6 +408,17 @@ class _OwnerScreenState extends State<OwnerScreen> {
                 : null,
           ),
           body: _body(),
+          floatingActionButton:
+              gargote != null &&
+                  _tab == 2 &&
+                  gargote.detail.menuItems.isNotEmpty
+              ? FloatingActionButton.extended(
+                  onPressed: _busy ? null : () => _editItem(),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Ajouter un plat'),
+                )
+              : null,
+          bottomNavigationBar: gargote == null ? null : _navigation(),
         );
       },
     );
@@ -452,43 +470,85 @@ class _OwnerScreenState extends State<OwnerScreen> {
       color: AppTheme.primary,
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-        children: [
-          _headerCard(gargote),
-          const SizedBox(height: 18),
-          _TodayCard(
-            special: gargote.detail.todaySpecial,
-            hasMenu: gargote.detail.menuItems.isNotEmpty,
-            busy: _busy,
-            onStatus: _setStatus,
-            onChoose: () => _chooseToday(gargote),
+        // Une clé par onglet : chacun garde sa position de défilement
+        key: PageStorageKey('owner-tab-$_tab'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, _tab == 2 ? 96 : 32),
+        children: switch (_tab) {
+          0 => _todayTab(gargote),
+          1 => _weekTab(gargote),
+          _ => _menuTab(gargote),
+        },
+      ),
+    );
+  }
+
+  Widget _navigation() {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: AppTheme.border)),
+      ),
+      child: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (index) => setState(() => _tab = index),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.today_rounded),
+            label: 'Aujourd\'hui',
           ),
-          const SizedBox(height: 26),
-          const SectionHeader(title: 'Programme de la semaine'),
-          const Padding(
-            padding: EdgeInsets.only(bottom: 10),
-            child: Text(
-              'Chaque matin, le plat prévu s\'affiche automatiquement. '
-              'Il vous suffit de confirmer qu\'il est disponible.',
-              style: TextStyle(color: AppTheme.inkSoft, fontSize: 13),
-            ),
+          NavigationDestination(
+            icon: Icon(Icons.date_range_rounded),
+            label: 'Semaine',
           ),
-          _weeklyCard(gargote),
-          const SizedBox(height: 26),
-          SectionHeader(
-            title: 'Menu',
-            count: gargote.detail.menuItems.length,
-            trailing: TextButton.icon(
-              onPressed: _busy ? null : () => _editItem(),
-              icon: const Icon(Icons.add_rounded, size: 19),
-              label: const Text('Ajouter un plat'),
-            ),
+          NavigationDestination(
+            icon: Icon(Icons.restaurant_menu_rounded),
+            label: 'Menu',
           ),
-          _menuCard(gargote.detail.menuItems),
         ],
       ),
     );
   }
+
+  List<Widget> _todayTab(MyGargote gargote) => [
+    _TodayCard(
+      special: gargote.detail.todaySpecial,
+      hasMenu: gargote.detail.menuItems.isNotEmpty,
+      busy: _busy,
+      onStatus: _setStatus,
+      onChoose: () => _chooseToday(gargote),
+      onOpenMenu: () => setState(() => _tab = 2),
+    ),
+    const SizedBox(height: 28),
+    const SectionHeader(title: 'Ce que voient les clients'),
+    _headerCard(gargote),
+  ];
+
+  List<Widget> _weekTab(MyGargote gargote) => [
+    const Text('Programme de la semaine', style: AppTheme.title),
+    const SizedBox(height: 8),
+    Text(
+      gargote.detail.menuItems.isEmpty
+          ? 'Ajoutez d\'abord vos plats dans l\'onglet Menu.'
+          : 'Chaque matin, le plat prévu s\'affiche automatiquement. '
+                'Il vous suffit de confirmer qu\'il est disponible.',
+      style: const TextStyle(color: AppTheme.inkSoft, fontSize: 16),
+    ),
+    const SizedBox(height: 18),
+    _weeklyCard(gargote),
+  ];
+
+  List<Widget> _menuTab(MyGargote gargote) => [
+    const Text('Mon menu', style: AppTheme.title),
+    const SizedBox(height: 8),
+    if (gargote.detail.menuItems.isNotEmpty) ...[
+      const Text(
+        'Touchez un plat pour le modifier, ou sa photo pour la changer.',
+        style: TextStyle(color: AppTheme.inkSoft, fontSize: 16),
+      ),
+      const SizedBox(height: 18),
+    ],
+    _menuCard(gargote.detail.menuItems),
+  ];
 
   Widget _headerCard(MyGargote gargote) {
     return Container(
@@ -509,7 +569,8 @@ class _OwnerScreenState extends State<OwnerScreen> {
               children: [
                 GargotePhoto(
                   url: gargote.detail.coverPhotoUrl,
-                  useCoverFallback: true,
+                  dishName: gargote.detail.todaySpecial?.name,
+                  seed: gargote.detail.id,
                 ),
                 const DecoratedBox(
                   decoration: BoxDecoration(
@@ -549,7 +610,7 @@ class _OwnerScreenState extends State<OwnerScreen> {
                                   ? 'Ajouter une photo'
                                   : 'Modifier la photo',
                               style: const TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: AppTheme.ink,
                               ),
@@ -575,7 +636,8 @@ class _OwnerScreenState extends State<OwnerScreen> {
                       Text(
                         gargote.detail.name,
                         style: const TextStyle(
-                          fontSize: 21,
+                          fontFamily: AppTheme.fontDisplay,
+                          fontSize: 24,
                           fontWeight: FontWeight.w800,
                           color: AppTheme.ink,
                           letterSpacing: -0.4,
@@ -626,7 +688,7 @@ class _OwnerScreenState extends State<OwnerScreen> {
                 const SizedBox(width: 8),
                 const Text(
                   'Visible par les clients',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
               ],
             ),
@@ -634,7 +696,7 @@ class _OwnerScreenState extends State<OwnerScreen> {
               gargote.isPublished
                   ? 'Votre gargote apparaît dans les recherches'
                   : 'Masquée temporairement',
-              style: const TextStyle(fontSize: 12.5, color: AppTheme.inkSoft),
+              style: const TextStyle(fontSize: 12, color: AppTheme.inkSoft),
             ),
             value: gargote.isPublished,
             onChanged: _busy ? null : _setPublished,
@@ -669,49 +731,40 @@ class _OwnerScreenState extends State<OwnerScreen> {
     final isToday = DateTime.now().weekday - 1 == weekday;
 
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       enabled: enabled,
       onTap: () => _chooseWeekly(gargote, weekday),
-      title: Row(
-        children: [
-          Text(
-            weekdayNames[weekday],
-            style: TextStyle(
-              fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
-              color: AppTheme.ink,
-              fontSize: 14.5,
-            ),
+      leading: Container(
+        width: 52,
+        height: 52,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isToday ? AppTheme.primary : AppTheme.surfaceMuted,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(
+          weekdayNames[weekday].substring(0, 3),
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+            color: isToday ? Colors.white : AppTheme.ink,
           ),
-          if (isToday) ...[
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppTheme.primarySoft,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Text(
-                'Aujourd\'hui',
-                style: TextStyle(
-                  color: AppTheme.primary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-      subtitle: Text(
-        special?.name ?? 'Aucun plat prévu',
-        style: TextStyle(
-          color: special != null ? AppTheme.inkSoft : AppTheme.inkMuted,
-          fontWeight: special != null ? FontWeight.w600 : FontWeight.w400,
-          fontSize: 13,
         ),
       ),
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
+      title: Text(
+        special?.name ?? 'Aucun plat prévu',
+        style: TextStyle(
+          color: special != null ? AppTheme.ink : AppTheme.inkMuted,
+          fontWeight: special != null ? FontWeight.w700 : FontWeight.w500,
+          fontSize: 16,
+        ),
+      ),
+      subtitle: Text(
+        isToday ? '${weekdayNames[weekday]}, aujourd\'hui' : weekdayNames[weekday],
+        style: const TextStyle(color: AppTheme.inkSoft, fontSize: 14),
+      ),
+      trailing: Icon(
+        special == null ? Icons.add_rounded : Icons.chevron_right_rounded,
         color: AppTheme.inkMuted,
       ),
     );
@@ -737,7 +790,7 @@ class _OwnerScreenState extends State<OwnerScreen> {
             const Text(
               'Ajoutez vos plats habituels : ils serviront à définir le plat du jour et le programme de la semaine.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.inkSoft, fontSize: 13.5),
+              style: TextStyle(color: AppTheme.inkSoft, fontSize: 14),
             ),
             const SizedBox(height: 14),
             OutlinedButton.icon(
@@ -792,7 +845,8 @@ class _OwnerScreenState extends State<OwnerScreen> {
                       )
                     : GargotePhoto(
                         url: item.photoUrl,
-                        icon: Icons.dinner_dining_outlined,
+                        dishName: item.name,
+                        seed: item.id,
                       ),
               ),
             ),
@@ -818,7 +872,7 @@ class _OwnerScreenState extends State<OwnerScreen> {
       ),
       title: Text(
         item.name,
-        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
       ),
       subtitle: Text(
         item.isAvailable
@@ -826,7 +880,7 @@ class _OwnerScreenState extends State<OwnerScreen> {
             : '${formatPrice(item.priceFcfa)} · Indisponible',
         style: TextStyle(
           color: item.isAvailable ? AppTheme.inkSoft : AppTheme.soldOut,
-          fontSize: 13,
+          fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
       ),
@@ -852,6 +906,7 @@ class _TodayCard extends StatelessWidget {
     required this.busy,
     required this.onStatus,
     required this.onChoose,
+    required this.onOpenMenu,
   });
 
   final TodaySpecial? special;
@@ -859,6 +914,7 @@ class _TodayCard extends StatelessWidget {
   final bool busy;
   final ValueChanged<SpecialStatus> onStatus;
   final VoidCallback onChoose;
+  final VoidCallback onOpenMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -866,46 +922,26 @@ class _TodayCard extends StatelessWidget {
     final today = weekdayNames[DateTime.now().weekday - 1];
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.accent.withValues(alpha: 0.45)),
-        boxShadow: AppTheme.softShadow,
+        color: AppTheme.board,
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppTheme.primarySoft,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.local_fire_department_rounded,
-                      size: 13,
-                      color: AppTheme.primary,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'PLAT DU JOUR · ${today.toUpperCase()}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.7,
-                        color: AppTheme.primary,
-                      ),
-                    ),
-                  ],
+              Expanded(
+                child: Text(
+                  'Plat du jour, ${today.toLowerCase()}',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.boardSoft,
+                  ),
                 ),
               ),
-              const Spacer(),
               if (current != null) StatusBadge(special: current),
             ],
           ),
@@ -913,44 +949,27 @@ class _TodayCard extends StatelessWidget {
           if (current == null) ...[
             Text(
               hasMenu
-                  ? 'Aucun plat du jour sélectionné aujourd\'hui.'
-                  : 'Commencez par ajouter vos plats au menu ci-dessous.',
-              style: const TextStyle(color: AppTheme.inkSoft),
+                  ? 'Que servez-vous aujourd\'hui ?'
+                  : 'Commencez par ajouter vos plats au menu',
+              style: AppTheme.title.copyWith(color: Colors.white),
             ),
-            if (hasMenu) ...[
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                onPressed: busy ? null : onChoose,
-                icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
-                label: const Text('Choisir le plat du jour'),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: busy ? null : (hasMenu ? onChoose : onOpenMenu),
+              icon: const Icon(Icons.restaurant_menu_rounded, size: 20),
+              label: Text(
+                hasMenu ? 'Choisir le plat du jour' : 'Ouvrir mon menu',
               ),
-            ],
+            ),
           ] else ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Expanded(
-                  child: Text(
-                    current.name,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  formatPrice(current.priceFcfa),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.primary,
-                  ),
-                ),
-              ],
+            Text(
+              current.name,
+              style: AppTheme.display.copyWith(color: Colors.white),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              formatPrice(current.priceFcfa),
+              style: AppTheme.title.copyWith(color: AppTheme.boardPrice),
             ),
             if (!current.isConfirmed) ...[
               const SizedBox(height: 10),
@@ -959,7 +978,7 @@ class _TodayCard extends StatelessWidget {
                 message: 'Prévu au programme. Touchez « Disponible » dès qu\'il est prêt.',
               ),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: 18),
             Row(
               children: [
                 for (final status in SpecialStatus.values) ...[
@@ -979,6 +998,10 @@ class _TodayCard extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  disabledForegroundColor: AppTheme.boardSoft,
+                ),
                 onPressed: busy ? null : onChoose,
                 icon: const Icon(Icons.swap_vert_rounded, size: 18),
                 label: const Text('Changer de plat'),
@@ -1005,26 +1028,25 @@ class _StatusButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = statusColor(status);
-    final soft = statusSoftColor(status);
     final icon = statusIcon(status);
 
     return Material(
-      color: selected ? color : soft.withValues(alpha: 0.55),
+      color: selected ? color : const Color(0x14FFFFFF),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: selected ? color : color.withValues(alpha: 0.28),
+          color: selected ? color : const Color(0x3DFFFFFF),
         ),
       ),
       child: InkWell(
         onTap: onPressed,
         borderRadius: BorderRadius.circular(14),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 19, color: selected ? Colors.white : color),
+              Icon(icon, size: 24, color: Colors.white),
               const SizedBox(height: 4),
               Text(
                 status.label,
@@ -1034,7 +1056,7 @@ class _StatusButton extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : color,
+                  color: Colors.white,
                 ),
               ),
             ],
@@ -1123,11 +1145,10 @@ class _OwnerOnboardingCard extends StatelessWidget {
                               ),
                               SizedBox(width: 5),
                               Text(
-                                'ESPACE RESTAURATEUR',
+                                'Espace restaurateur',
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.7,
                                   color: AppTheme.ink,
                                 ),
                               ),
@@ -1148,7 +1169,8 @@ class _OwnerOnboardingCard extends StatelessWidget {
                             ? 'Inscrivez votre gargote'
                             : 'Faites connaître votre gargote',
                         style: const TextStyle(
-                          fontSize: 22,
+                          fontFamily: AppTheme.fontDisplay,
+                          fontSize: 24,
                           fontWeight: FontWeight.w800,
                           color: AppTheme.ink,
                           letterSpacing: -0.4,
@@ -1245,7 +1267,7 @@ class _BenefitRow extends StatelessWidget {
           child: Text(
             text,
             style: const TextStyle(
-              fontSize: 13.5,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
               color: AppTheme.ink,
             ),

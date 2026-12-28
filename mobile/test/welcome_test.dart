@@ -15,7 +15,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(theme: AppTheme.light, home: const WelcomeScreen()),
     );
-    // Les plats flottent en boucle : on attend la fin de l'entrée en scène
+    // Laisse le temps à la photo de se charger
     await tester.pump(const Duration(seconds: 2));
 
     expect(find.text('Sama Gargotte'), findsOneWidget);

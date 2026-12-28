@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Emblème vectoriel de Sama Gargotte (zéro emoji).
-/// S'adapte aux fonds sombres (`inverted: true`) comme aux fonds clairs.
+/// Emblème de Sama Gargotte : un repère de carte dont le cœur est un bol.
+/// `inverted: true` pour les fonds terre cuite.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 76, this.inverted = false});
 
@@ -12,52 +12,53 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = size * 0.32;
-    final bgColor = inverted ? Colors.white : AppTheme.primarySoft;
-    final iconColor = AppTheme.primary;
-
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: inverted
-              ? Colors.white.withValues(alpha: 0.9)
-              : AppTheme.primary.withValues(alpha: 0.14),
-          width: 1.5,
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: inverted ? Colors.white : AppTheme.primary,
+          borderRadius: BorderRadius.circular(size * 0.28),
         ),
-        boxShadow: inverted
-            ? const [
-                BoxShadow(
-                  color: Color(0x33000000),
-                  blurRadius: 28,
-                  offset: Offset(0, 12),
-                ),
-              ]
-            : AppTheme.softShadow,
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Icon(Icons.soup_kitchen_rounded, size: size * 0.48, color: iconColor),
-          Positioned(
-            top: size * 0.18,
-            right: size * 0.2,
-            child: Container(
-              width: size * 0.11,
-              height: size * 0.11,
-              decoration: const BoxDecoration(
-                color: AppTheme.accent,
-                shape: BoxShape.circle,
-              ),
-            ),
+        child: CustomPaint(
+          painter: _BowlPinPainter(
+            pin: inverted ? AppTheme.primary : Colors.white,
+            bowl: inverted ? Colors.white : AppTheme.primary,
           ),
-        ],
+        ),
       ),
     );
   }
+}
+
+class _BowlPinPainter extends CustomPainter {
+  const _BowlPinPainter({required this.pin, required this.bowl});
+
+  final Color pin;
+  final Color bowl;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final center = Offset(s * 0.5, s * 0.43);
+    final fill = Paint()..color = pin;
+
+    canvas.drawCircle(center, s * 0.27, fill);
+    canvas.drawPath(
+      Path()
+        ..moveTo(s * 0.279, s * 0.586)
+        ..lineTo(s * 0.5, s * 0.86)
+        ..lineTo(s * 0.721, s * 0.586)
+        ..close(),
+      fill,
+    );
+    canvas.drawCircle(center, s * 0.195, Paint()..color = bowl);
+    canvas.drawCircle(center, s * 0.145, Paint()..color = AppTheme.accent);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BowlPinPainter oldDelegate) =>
+      oldDelegate.pin != pin || oldDelegate.bowl != bowl;
 }
 
 /// Micro-interaction tactile sobre (léger recul au toucher).
@@ -220,7 +221,7 @@ class AlertBanner extends StatelessWidget {
               message,
               style: TextStyle(
                 color: fg,
-                fontSize: 13.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w500,
                 height: 1.35,
               ),
@@ -259,6 +260,7 @@ class SectionHeader extends StatelessWidget {
                     title,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
+                      fontFamily: AppTheme.fontDisplay,
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.ink,
@@ -337,7 +339,8 @@ class EmptyStateView extends StatelessWidget {
                 title!,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 19,
+                  fontFamily: AppTheme.fontDisplay,
+                  fontSize: 20,
                   fontWeight: FontWeight.w800,
                   color: AppTheme.ink,
                   letterSpacing: -0.3,

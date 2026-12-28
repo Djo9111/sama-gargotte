@@ -91,104 +91,74 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: BrandMark(size: 68)),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Sama Gargotte',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
-                      letterSpacing: -0.6,
-                    ),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: BrandMark(size: 56),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 22),
+                  const Text('Bon retour', style: AppTheme.display),
+                  const SizedBox(height: 6),
                   const Text(
-                    'Li ngay lekk, ci sa gox.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppTheme.inkSoft, fontSize: 14.5),
+                    'Connectez-vous avec votre numéro de téléphone.',
+                    style: TextStyle(color: AppTheme.inkSoft, fontSize: 16),
                   ),
                   const SizedBox(height: 28),
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surface,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: AppTheme.border),
-                      boxShadow: AppTheme.softShadow,
+                  TextField(
+                    controller: _phoneController,
+                    keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.next,
+                    enabled: !_isSubmitting,
+                    decoration: InputDecoration(
+                      labelText: 'Numéro de téléphone',
+                      hintText: '77 123 45 67',
+                      prefixIcon: const Icon(Icons.phone_outlined),
+                      errorText: _fieldErrors['phone_number'],
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'Connexion',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.ink,
-                          ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _passwordController,
+                    obscureText: !_showPassword,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    enabled: !_isSubmitting,
+                    onSubmitted: (_) => _submit(),
+                    decoration: InputDecoration(
+                      labelText: 'Mot de passe',
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                      errorText: _fieldErrors['password'],
+                      suffixIcon: IconButton(
+                        tooltip: _showPassword
+                            ? 'Masquer'
+                            : 'Afficher le mot de passe',
+                        icon: Icon(
+                          _showPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
                         ),
-                        const SizedBox(height: 16),
-                        TextField(
-                          controller: _phoneController,
-                          keyboardType: TextInputType.phone,
-                          textInputAction: TextInputAction.next,
-                          enabled: !_isSubmitting,
-                          decoration: InputDecoration(
-                            labelText: 'Numéro de téléphone',
-                            hintText: '77 123 45 67',
-                            prefixIcon: const Icon(Icons.phone_outlined),
-                            errorText: _fieldErrors['phone_number'],
-                          ),
+                        onPressed: () => setState(
+                          () => _showPassword = !_showPassword,
                         ),
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: _passwordController,
-                          obscureText: !_showPassword,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          enabled: !_isSubmitting,
-                          onSubmitted: (_) => _submit(),
-                          decoration: InputDecoration(
-                            labelText: 'Mot de passe',
-                            prefixIcon: const Icon(Icons.lock_outline_rounded),
-                            errorText: _fieldErrors['password'],
-                            suffixIcon: IconButton(
-                              tooltip: _showPassword
-                                  ? 'Masquer'
-                                  : 'Afficher le mot de passe',
-                              icon: Icon(
-                                _showPassword
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                              ),
-                              onPressed: () => setState(
-                                () => _showPassword = !_showPassword,
-                              ),
+                      ),
+                    ),
+                  ),
+                  if (_generalError != null) ...[
+                    const SizedBox(height: 16),
+                    AlertBanner(message: _generalError!),
+                  ],
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: _isSubmitting ? null : _submit,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
                             ),
-                          ),
-                        ),
-                        if (_generalError != null) ...[
-                          const SizedBox(height: 16),
-                          AlertBanner(message: _generalError!),
-                        ],
-                        const SizedBox(height: 20),
-                        FilledButton(
-                          onPressed: _isSubmitting ? null : _submit,
-                          child: _isSubmitting
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Text('Se connecter'),
-                        ),
-                      ],
-                    ),
+                          )
+                        : const Text('Se connecter'),
                   ),
                   GoogleSignInSection(
                     onSignedIn: _finish,
