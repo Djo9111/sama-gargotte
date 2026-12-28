@@ -158,7 +158,8 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                     'Entrez le code reçu par SMS',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 22,
+                      fontFamily: AppTheme.fontDisplay,
+                      fontSize: 24,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.ink,
                       letterSpacing: -0.4,
@@ -303,7 +304,8 @@ class _OtpDigitBox extends StatelessWidget {
       child: Text(
         digit,
         style: const TextStyle(
-          fontSize: 22,
+          fontFamily: AppTheme.fontDisplay,
+          fontSize: 24,
           fontWeight: FontWeight.w800,
           color: AppTheme.ink,
         ),

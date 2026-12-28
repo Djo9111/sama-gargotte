@@ -159,7 +159,8 @@ class _RatingSheetState extends State<_RatingSheet> {
                       : 'Noter ${widget.gargote.name}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 19,
+                    fontFamily: AppTheme.fontDisplay,
+                    fontSize: 20,
                     fontWeight: FontWeight.w800,
                     color: AppTheme.ink,
                     letterSpacing: -0.3,
@@ -210,7 +211,7 @@ class _RatingSheetState extends State<_RatingSheet> {
                         color: _stars > 0
                             ? AppTheme.primaryDark
                             : AppTheme.inkSoft,
-                        fontSize: 12.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

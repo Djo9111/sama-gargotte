@@ -6,6 +6,10 @@ import 'package:flutter/material.dart';
 class AppTheme {
   const AppTheme._();
 
+  // Polices : Bricolage pour les titres et les prix, Figtree pour le reste
+  static const String fontDisplay = 'Bricolage';
+  static const String fontBody = 'Figtree';
+
   // Couleurs de marque
   static const Color primary = Color(0xFFB4462A);
   static const Color primaryDark = Color(0xFF7E2D19);
@@ -16,7 +20,7 @@ class AppTheme {
   // Statuts sémantiques du plat du jour
   static const Color available = Color(0xFF247A4D);
   static const Color availableSoft = Color(0xFFE7F3EC);
-  static const Color almostGone = Color(0xFFD07A22);
+  static const Color almostGone = Color(0xFF9C5410);
   static const Color almostGoneSoft = Color(0xFFFCF1E3);
   static const Color soldOut = Color(0xFFB3261E);
   static const Color soldOutSoft = Color(0xFFFCEAE8);
@@ -29,17 +33,46 @@ class AppTheme {
   static const Color borderStrong = Color(0xFFD4CABE);
   static const Color ink = Color(0xFF18222D);
   static const Color inkSoft = Color(0xFF5A6978);
-  static const Color inkMuted = Color(0xFF8A97A5);
+  static const Color inkMuted = Color(0xFF66727F);
 
-  // Visuels éditoriaux intégrés
+  /// L'ardoise : fond sombre réservé au plat du jour
+  static const Color board = Color(0xFF2B1A14);
+  static const Color boardSoft = Color(0xFFD8C6BC);
+  static const Color boardPrice = Color(0xFFF5BD5C);
+
+  // Visuels intégrés
   static const String heroAsset = 'assets/images/welcome_hero.jpg';
-  static const String coverFallbackAsset =
-      'assets/images/gargote_cover_fallback.jpg';
 
   // Ombres douces et sobres
   static const List<BoxShadow> softShadow = [
     BoxShadow(color: Color(0x0B18222D), blurRadius: 18, offset: Offset(0, 6)),
   ];
+
+  // Échelle typographique des titres
+  static const TextStyle display = TextStyle(
+    fontFamily: fontDisplay,
+    fontSize: 32,
+    height: 1.08,
+    fontWeight: FontWeight.w800,
+    color: ink,
+    letterSpacing: -0.8,
+  );
+  static const TextStyle title = TextStyle(
+    fontFamily: fontDisplay,
+    fontSize: 24,
+    height: 1.12,
+    fontWeight: FontWeight.w800,
+    color: ink,
+    letterSpacing: -0.5,
+  );
+  static const TextStyle heading = TextStyle(
+    fontFamily: fontDisplay,
+    fontSize: 20,
+    height: 1.2,
+    fontWeight: FontWeight.w700,
+    color: ink,
+    letterSpacing: -0.3,
+  );
 
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
@@ -57,6 +90,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontBody,
       colorScheme: scheme,
       scaffoldBackgroundColor: sand,
       splashFactory: InkSparkle.splashFactory,
@@ -67,12 +101,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
-          color: ink,
-          fontSize: 20,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.4,
-        ),
+        titleTextStyle: heading,
       ),
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
@@ -156,7 +185,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(14),
           ),
           textStyle: const TextStyle(
-            fontSize: 15,
+            fontFamily: fontBody,
+            fontSize: 16,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.1,
           ),
@@ -172,7 +202,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(14),
           ),
           textStyle: const TextStyle(
-            fontSize: 15,
+            fontFamily: fontBody,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.1,
           ),
@@ -184,7 +215,11 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(
+            fontFamily: fontBody,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -249,12 +284,24 @@ class AppTheme {
         }),
       ),
       navigationBarTheme: NavigationBarThemeData(
+        height: 68,
         backgroundColor: surface,
-        indicatorColor: accentSoft,
+        indicatorColor: primarySoft,
         surfaceTintColor: Colors.transparent,
-        elevation: 2,
-        labelTextStyle: WidgetStateProperty.all(
-          const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        elevation: 0,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: 24,
+            color: states.contains(WidgetState.selected) ? primary : inkSoft,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontFamily: fontBody,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: states.contains(WidgetState.selected) ? primary : inkSoft,
+          ),
         ),
       ),
       tabBarTheme: const TabBarThemeData(
@@ -272,6 +319,7 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: ink,
         contentTextStyle: const TextStyle(
+          fontFamily: fontBody,
           color: Colors.white,
           fontSize: 14,
           fontWeight: FontWeight.w500,

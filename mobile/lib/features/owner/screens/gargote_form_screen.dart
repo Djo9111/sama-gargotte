@@ -329,7 +329,7 @@ class _GargoteFormScreenState extends State<GargoteFormScreen> {
                   status,
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 15,
+                    fontSize: 16,
                     color: AppTheme.ink,
                   ),
                 ),
@@ -339,7 +339,7 @@ class _GargoteFormScreenState extends State<GargoteFormScreen> {
           const SizedBox(height: 8),
           const Text(
             'Relevez la position sur place, depuis votre gargote : elle permet aux clients de vous trouver et d\'afficher l\'itinéraire.',
-            style: TextStyle(color: AppTheme.inkSoft, fontSize: 13),
+            style: TextStyle(color: AppTheme.inkSoft, fontSize: 14),
           ),
           const SizedBox(height: 14),
           OutlinedButton.icon(
@@ -388,7 +388,7 @@ class _FormSection extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              fontSize: 15,
+              fontSize: 16,
               fontWeight: FontWeight.w800,
               color: AppTheme.ink,
               letterSpacing: -0.2,

@@ -134,7 +134,8 @@ class _MenuItemSheetState extends State<_MenuItemSheet> {
               _isNew ? 'Nouveau plat' : 'Modifier le plat',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 19,
+                fontFamily: AppTheme.fontDisplay,
+                fontSize: 20,
                 fontWeight: FontWeight.w800,
                 color: AppTheme.ink,
                 letterSpacing: -0.3,

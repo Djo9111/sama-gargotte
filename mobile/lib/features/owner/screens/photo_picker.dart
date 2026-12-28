@@ -21,6 +21,7 @@ Future<String?> pickPhoto(BuildContext context) async {
               child: Text(
                 'Ajouter une photo',
                 style: TextStyle(
+                  fontFamily: AppTheme.fontDisplay,
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                   color: AppTheme.ink,

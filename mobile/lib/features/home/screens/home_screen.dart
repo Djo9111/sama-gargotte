@@ -1,19 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../core/location/location_service.dart';
-import '../../../core/storage/app_role.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui_kit.dart';
-import '../../auth/auth_controller.dart';
-import '../../auth/screens/login_screen.dart';
 import '../../gargotes/data/gargotes_repository.dart';
 import '../../gargotes/models/gargote.dart';
 import '../../gargotes/screens/gargote_detail_screen.dart';
 import '../../gargotes/widgets/gargote_card.dart';
-import '../../welcome/switch_role_button.dart';
+import 'account_tab.dart';
 
-/// Accueil client : les gargotes autour de soi et leur plat du jour.
+/// Espace client : les gargotes autour de soi, et le compte.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -22,6 +22,54 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: IndexedStack(
+            index: _tab,
+            children: const [_NearbyTab(), AccountTab()],
+          ),
+        ),
+        bottomNavigationBar: DecoratedBox(
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: AppTheme.border)),
+          ),
+          child: NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: (index) => setState(() => _tab = index),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.restaurant_rounded),
+                label: 'Manger',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.person_outline_rounded),
+                selectedIcon: Icon(Icons.person_rounded),
+                label: 'Mon compte',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Les gargotes à proximité : d'abord les plats prêts, puis les autres.
+class _NearbyTab extends StatefulWidget {
+  const _NearbyTab();
+
+  @override
+  State<_NearbyTab> createState() => _NearbyTabState();
+}
+
+class _NearbyTabState extends State<_NearbyTab> {
   static const _radiusOptions = [1000, 3000, 10000];
 
   final _repository = GargotesRepository();
@@ -33,6 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<GargoteSummary> _gargotes = const [];
   bool _loading = true;
   String? _error;
+  bool _locationFailed = false;
   String _query = '';
 
   @override
@@ -71,7 +120,12 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _locationFailed =
+            error is LocationFailure || error is TimeoutException;
+        _error = error is TimeoutException
+            ? 'Votre position n\'a pas pu être trouvée. '
+                  'Placez-vous à découvert, puis réessayez.'
+            : error.toString();
         _loading = false;
       });
     }
@@ -86,14 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<GargoteSummary> get _visible {
     final query = _query.trim().toLowerCase();
     return _gargotes.where((g) {
-      if (_onlyAvailable) {
-        final special = g.todaySpecial;
-        if (special == null ||
-            !special.isConfirmed ||
-            special.status == SpecialStatus.soldOut) {
-          return false;
-        }
-      }
+      if (_onlyAvailable && !isReadyToServe(g)) return false;
       if (query.isEmpty) return true;
       return g.searchText.contains(query);
     }).toList();
@@ -113,75 +160,53 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 16,
-        title: const Row(
-          children: [
-            BrandMark(size: 32),
-            SizedBox(width: 10),
-            Flexible(
-              child: Text('Sama Gargotte', overflow: TextOverflow.ellipsis),
-            ),
-          ],
-        ),
-        actions: const [
-          SwitchRoleButton(),
-          SizedBox(width: 4),
-          _AccountButton(),
-          SizedBox(width: 10),
+    return RefreshIndicator(
+      color: AppTheme.primary,
+      onRefresh: () => _load(refreshPosition: true),
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          SliverToBoxAdapter(child: _header()),
+          ..._body(),
         ],
-      ),
-      body: RefreshIndicator(
-        color: AppTheme.primary,
-        onRefresh: () => _load(refreshPosition: true),
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(child: _header()),
-            ..._body(),
-          ],
-        ),
       ),
     );
   }
 
   Widget _header() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'On mange quoi aujourd\'hui ?',
-            style: TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
-              letterSpacing: -0.5,
-            ),
+          const Row(
+            children: [
+              BrandMark(size: 36),
+              SizedBox(width: 10),
+              Expanded(child: Text('Sama Gargotte', style: AppTheme.heading)),
+            ],
           ),
-          const SizedBox(height: 14),
-          DecoratedBox(
-            decoration: const BoxDecoration(boxShadow: AppTheme.softShadow),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _query = value),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Plat, gargote ou quartier…',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Effacer',
-                        icon: const Icon(Icons.close_rounded, size: 20),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                      ),
-              ),
+          const SizedBox(height: 22),
+          const Text('On mange quoi aujourd\'hui ?', style: AppTheme.display),
+          const SizedBox(height: 18),
+          TextField(
+            controller: _searchController,
+            onChanged: (value) => setState(() => _query = value),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Plat, gargote ou quartier…',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Effacer',
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
+                    ),
             ),
           ),
           const SizedBox(height: 12),
@@ -229,7 +254,7 @@ class _HomeScreenState extends State<HomeScreen> {
           sliver: SliverList.separated(
             itemCount: 4,
             separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (_, _) => const GargoteCardSkeleton(),
+            itemBuilder: (_, index) => GargoteCardSkeleton(large: index == 0),
           ),
         ),
       ];
@@ -240,8 +265,12 @@ class _HomeScreenState extends State<HomeScreen> {
         SliverFillRemaining(
           hasScrollBody: false,
           child: EmptyStateView(
-            icon: Icons.location_off_outlined,
-            title: 'Localisation indisponible',
+            icon: _locationFailed
+                ? Icons.location_off_outlined
+                : Icons.cloud_off_outlined,
+            title: _locationFailed
+                ? 'Position introuvable'
+                : 'Chargement impossible',
             message: _error!,
             action: OutlinedButton.icon(
               onPressed: () => _load(refreshPosition: true),
@@ -286,36 +315,56 @@ class _HomeScreenState extends State<HomeScreen> {
       ];
     }
 
+    final ready = visible.where(isReadyToServe).toList();
+    final others = visible.where((g) => !isReadyToServe(g)).toList();
+
     return [
       if (_loading)
         const SliverToBoxAdapter(
           child: LinearProgressIndicator(minHeight: 2, color: AppTheme.primary),
         ),
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 2, 18, 8),
-          child: Text(
-            '${visible.length} gargote${visible.length > 1 ? 's' : ''} autour de vous',
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.inkSoft,
+      if (ready.isNotEmpty) ...[
+        _sectionTitle('Prêt à servir', ready.length),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverList.separated(
+            itemCount: ready.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 16),
+            itemBuilder: (context, index) => ReadyDishCard(
+              gargote: ready[index],
+              onTap: () => _openGargote(ready[index]),
             ),
           ),
         ),
-      ),
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-        sliver: SliverList.separated(
-          itemCount: visible.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 12),
-          itemBuilder: (context, index) => GargoteCard(
-            gargote: visible[index],
-            onTap: () => _openGargote(visible[index]),
+      ],
+      if (others.isNotEmpty) ...[
+        _sectionTitle(
+          ready.isEmpty ? 'Autour de vous' : 'Autres gargotes',
+          others.length,
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverList.separated(
+            itemCount: others.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            itemBuilder: (context, index) => GargoteCard(
+              gargote: others[index],
+              onTap: () => _openGargote(others[index]),
+            ),
           ),
         ),
-      ),
+      ],
+      const SliverToBoxAdapter(child: SizedBox(height: 28)),
     ];
+  }
+
+  Widget _sectionTitle(String title, int count) {
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 2),
+        child: SectionHeader(title: title, count: count),
+      ),
+    );
   }
 }
 
@@ -352,7 +401,7 @@ class _FilterPill extends StatelessWidget {
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(24),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7.5),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -368,7 +417,7 @@ class _FilterPill extends StatelessWidget {
                 label,
                 style: TextStyle(
                   color: fg,
-                  fontSize: 13,
+                  fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -377,111 +426,5 @@ class _FilterPill extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// Connexion ou menu du compte client, dans la barre du haut.
-class _AccountButton extends StatelessWidget {
-  const _AccountButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: AuthController.instance,
-      builder: (context, _) {
-        final auth = AuthController.instance;
-        switch (auth.status) {
-          case AuthStatus.checking:
-            return const SizedBox.shrink();
-          case AuthStatus.unauthenticated:
-            return TextButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const LoginScreen(returnToCaller: true),
-                ),
-              ),
-              icon: const Icon(Icons.person_outline_rounded, size: 18),
-              label: const Text('Connexion'),
-            );
-          case AuthStatus.authenticated:
-            return PopupMenuButton<String>(
-              tooltip: 'Mon compte',
-              icon: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppTheme.primarySoft,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppTheme.primary.withValues(alpha: 0.2),
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  _initialOf(auth.user?.fullName),
-                  style: const TextStyle(
-                    color: AppTheme.primary,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              onSelected: (value) {
-                if (value == 'switch') {
-                  AppRoleController.instance.choose(null);
-                } else if (value == 'logout') {
-                  auth.logout();
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem<String>(
-                  enabled: false,
-                  child: Text(
-                    auth.user?.fullName ?? 'Mon compte',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.ink,
-                    ),
-                  ),
-                ),
-                const PopupMenuDivider(),
-                const PopupMenuItem<String>(
-                  value: 'switch',
-                  child: Row(
-                    children: [
-                      Icon(Icons.swap_horiz_rounded, size: 18),
-                      SizedBox(width: 10),
-                      Text('Changer d\'espace'),
-                    ],
-                  ),
-                ),
-                const PopupMenuItem<String>(
-                  value: 'logout',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.logout_rounded,
-                        size: 18,
-                        color: AppTheme.soldOut,
-                      ),
-                      SizedBox(width: 10),
-                      Text(
-                        'Se déconnecter',
-                        style: TextStyle(color: AppTheme.soldOut),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            );
-        }
-      },
-    );
-  }
-
-  String _initialOf(String? name) {
-    final trimmed = name?.trim() ?? '';
-    if (trimmed.isEmpty) return 'U';
-    return trimmed.characters.first.toUpperCase();
   }
 }

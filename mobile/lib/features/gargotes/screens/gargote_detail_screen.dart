@@ -114,6 +114,7 @@ class _GargoteDetailScreenState extends State<GargoteDetailScreen> {
     }
 
     return Scaffold(
+      bottomNavigationBar: _ContactBar(gargote: gargote, onOpen: _open),
       body: RefreshIndicator(
         color: AppTheme.primary,
         onRefresh: _load,
@@ -122,18 +123,17 @@ class _GargoteDetailScreenState extends State<GargoteDetailScreen> {
           slivers: [
             _buildSliverAppBar(gargote),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 36),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
               sliver: SliverList.list(
                 children: [
                   _identity(gargote),
-                  const SizedBox(height: 18),
-                  _contactButtons(gargote),
-                  const SizedBox(height: 22),
-                  _TodaySpecialCard(special: gargote.todaySpecial),
-                  const SizedBox(height: 26),
+                  const SizedBox(height: 20),
+                  TodayBoard(special: gargote.todaySpecial),
+                  ..._practicalInfo(gargote),
+                  const SizedBox(height: 28),
                   SectionHeader(title: 'Menu', count: gargote.menuItems.length),
                   _menuSection(gargote.menuItems),
-                  const SizedBox(height: 26),
+                  const SizedBox(height: 28),
                   _reviewsSection(gargote),
                 ],
               ),
@@ -146,7 +146,7 @@ class _GargoteDetailScreenState extends State<GargoteDetailScreen> {
 
   Widget _buildSliverAppBar(GargoteDetail gargote) {
     return SliverAppBar(
-      expandedHeight: 230,
+      expandedHeight: 300,
       pinned: true,
       leadingWidth: 56,
       leading: Padding(
@@ -171,11 +171,26 @@ class _GargoteDetailScreenState extends State<GargoteDetailScreen> {
           ),
         ),
       ],
+      // Le contenu remonte sur la photo avec un bord arrondi
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(26),
+        child: Container(
+          height: 27,
+          decoration: const BoxDecoration(
+            color: AppTheme.sand,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+        ),
+      ),
       flexibleSpace: FlexibleSpaceBar(
         background: Stack(
           fit: StackFit.expand,
           children: [
-            GargotePhoto(url: gargote.coverPhotoUrl, useCoverFallback: true),
+            GargotePhoto(
+              url: gargote.coverPhotoUrl ?? gargote.todaySpecial?.photoUrl,
+              dishName: gargote.todaySpecial?.name,
+              seed: gargote.id,
+            ),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -184,7 +199,7 @@ class _GargoteDetailScreenState extends State<GargoteDetailScreen> {
                   colors: [
                     Color(0x59000000),
                     Colors.transparent,
-                    Color(0x38000000),
+                    Colors.transparent,
                   ],
                   stops: [0.0, 0.45, 1.0],
                 ),
@@ -201,18 +216,10 @@ class _GargoteDetailScreenState extends State<GargoteDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          gargote.name,
-          style: const TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            color: AppTheme.ink,
-            letterSpacing: -0.5,
-          ),
-        ),
+        Text(gargote.name, style: AppTheme.display),
         const SizedBox(height: 6),
         Wrap(
-          spacing: 8,
+          spacing: 16,
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
@@ -226,10 +233,9 @@ class _GargoteDetailScreenState extends State<GargoteDetailScreen> {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  [
-                    gargote.quartier,
-                    if (distance != null) formatDistance(distance),
-                  ].join(' · '),
+                  distance == null
+                      ? gargote.quartier
+                      : '${gargote.quartier}, à ${formatDistance(distance)}',
                   style: const TextStyle(
                     color: AppTheme.inkSoft,
                     fontWeight: FontWeight.w600,
@@ -237,112 +243,60 @@ class _GargoteDetailScreenState extends State<GargoteDetailScreen> {
                 ),
               ],
             ),
-            const Text('·', style: TextStyle(color: AppTheme.inkMuted)),
             InkWell(
               onTap: _rate,
               borderRadius: BorderRadius.circular(8),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: RatingLabel(rating: gargote.rating),
               ),
             ),
           ],
         ),
-        if (gargote.openingHours != null || gargote.address != null) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.border),
-            ),
-            child: Column(
-              children: [
-                if (gargote.openingHours != null)
-                  _infoLine(Icons.schedule_rounded, gargote.openingHours!),
-                if (gargote.openingHours != null && gargote.address != null)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Divider(),
-                  ),
-                if (gargote.address != null)
-                  _infoLine(Icons.place_outlined, gargote.address!),
-              ],
-            ),
-          ),
-        ],
-        if (gargote.description != null &&
-            gargote.description!.trim().isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(
-            gargote.description!,
-            style: const TextStyle(
-              color: AppTheme.inkSoft,
-              fontSize: 14,
-              height: 1.45,
-            ),
-          ),
-        ],
       ],
     );
+  }
+
+  /// Horaires, adresse et présentation, sous le plat du jour.
+  List<Widget> _practicalInfo(GargoteDetail gargote) {
+    final hours = gargote.openingHours;
+    final address = gargote.address;
+    final description = gargote.description?.trim() ?? '';
+    return [
+      if (hours != null) ...[
+        const SizedBox(height: 18),
+        _infoLine(Icons.schedule_rounded, hours),
+      ],
+      if (address != null) ...[
+        const SizedBox(height: 12),
+        _infoLine(Icons.place_outlined, address),
+      ],
+      if (description.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Text(
+          description,
+          style: const TextStyle(
+            color: AppTheme.inkSoft,
+            fontSize: 16,
+            height: 1.45,
+          ),
+        ),
+      ],
+    ];
   }
 
   Widget _infoLine(IconData icon, String text) {
     return Row(
       children: [
-        Icon(icon, size: 17, color: AppTheme.primary),
+        Icon(icon, size: 20, color: AppTheme.primary),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             text,
             style: const TextStyle(
               color: AppTheme.ink,
-              fontSize: 13.5,
+              fontSize: 14,
               fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _contactButtons(GargoteDetail gargote) {
-    final whatsapp = gargote.whatsappNumber;
-    return Row(
-      children: [
-        Expanded(
-          child: _ContactButton(
-            icon: Icons.call_rounded,
-            label: 'Appeler',
-            primary: true,
-            onPressed: () =>
-                _open(Uri(scheme: 'tel', path: gargote.phoneNumber)),
-          ),
-        ),
-        if (whatsapp != null && whatsapp.trim().isNotEmpty) ...[
-          const SizedBox(width: 10),
-          Expanded(
-            child: _ContactButton(
-              icon: Icons.forum_outlined,
-              label: 'WhatsApp',
-              iconColor: AppTheme.available,
-              onPressed: () => _open(
-                Uri.parse('https://wa.me/${whatsapp.replaceAll('+', '')}'),
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(width: 10),
-        Expanded(
-          child: _ContactButton(
-            icon: Icons.directions_outlined,
-            label: 'Itinéraire',
-            onPressed: () => _open(
-              Uri.https('www.google.com', '/maps/dir/', {
-                'api': '1',
-                'destination': '${gargote.latitude},${gargote.longitude}',
-              }),
             ),
           ),
         ),
@@ -445,59 +399,97 @@ class _GlassCircleButton extends StatelessWidget {
       style: IconButton.styleFrom(
         backgroundColor: Colors.white.withValues(alpha: 0.92),
         foregroundColor: AppTheme.ink,
-        minimumSize: const Size(38, 38),
+        minimumSize: const Size(44, 44),
       ),
       icon: Icon(icon, size: 20),
     );
   }
 }
 
-class _ContactButton extends StatelessWidget {
-  const _ContactButton({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    this.primary = false,
-    this.iconColor,
-  });
+/// Contact toujours sous le pouce : appeler, écrire, y aller.
+class _ContactBar extends StatelessWidget {
+  const _ContactBar({required this.gargote, required this.onOpen});
 
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-  final bool primary;
-  final Color? iconColor;
+  static const _padding = EdgeInsets.symmetric(horizontal: 10);
+
+  final GargoteDetail gargote;
+  final ValueChanged<Uri> onOpen;
+
+  void _directions() => onOpen(
+    Uri.https('www.google.com', '/maps/dir/', {
+      'api': '1',
+      'destination': '${gargote.latitude},${gargote.longitude}',
+    }),
+  );
+
+  Widget _label(String text) =>
+      Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
 
   @override
   Widget build(BuildContext context) {
-    final fg = primary ? Colors.white : AppTheme.ink;
-    return Material(
-      color: primary ? AppTheme.primary : AppTheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: primary ? AppTheme.primary : AppTheme.border),
+    final whatsapp = gargote.whatsappNumber?.trim() ?? '';
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppTheme.surface,
+        border: Border(top: BorderSide(color: AppTheme.border)),
       ),
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(14),
+      child: SafeArea(
+        top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Row(
             children: [
-              Icon(
-                icon,
-                size: 20,
-                color: primary ? Colors.white : (iconColor ?? AppTheme.primary),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: fg,
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(padding: _padding),
+                  onPressed: () =>
+                      onOpen(Uri(scheme: 'tel', path: gargote.phoneNumber)),
+                  icon: const Icon(Icons.call_rounded, size: 20),
+                  label: _label('Appeler'),
                 ),
               ),
+              const SizedBox(width: 10),
+              if (whatsapp.isEmpty)
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(padding: _padding),
+                    onPressed: _directions,
+                    icon: const Icon(Icons.directions_outlined, size: 20),
+                    label: _label('Itinéraire'),
+                  ),
+                )
+              else ...[
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      padding: _padding,
+                      backgroundColor: AppTheme.available,
+                    ),
+                    onPressed: () => onOpen(
+                      Uri.parse(
+                        'https://wa.me/${whatsapp.replaceAll('+', '')}',
+                      ),
+                    ),
+                    icon: const Icon(Icons.forum_rounded, size: 20),
+                    label: _label('WhatsApp'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                IconButton(
+                  tooltip: 'Itinéraire',
+                  onPressed: _directions,
+                  style: IconButton.styleFrom(
+                    foregroundColor: AppTheme.ink,
+                    fixedSize: const Size(52, 52),
+                    side: const BorderSide(color: AppTheme.borderStrong),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.directions_outlined, size: 22),
+                ),
+              ],
             ],
           ),
         ),
@@ -506,8 +498,9 @@ class _ContactButton extends StatelessWidget {
   }
 }
 
-class _TodaySpecialCard extends StatelessWidget {
-  const _TodaySpecialCard({required this.special});
+/// L'ardoise : le plat du jour écrit en grand, comme à l'entrée du resto.
+class TodayBoard extends StatelessWidget {
+  const TodayBoard({super.key, required this.special});
 
   final TodaySpecial? special;
 
@@ -517,122 +510,86 @@ class _TodaySpecialCard extends StatelessWidget {
 
     if (current == null) {
       return Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: AppTheme.surfaceMuted,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppTheme.border),
+          borderRadius: BorderRadius.circular(20),
         ),
-        child: const Row(
-          children: [
-            Icon(
-              Icons.restaurant_menu_rounded,
-              size: 20,
-              color: AppTheme.inkSoft,
-            ),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Plat du jour non renseigné aujourd\'hui.',
-                style: TextStyle(color: AppTheme.inkSoft),
-              ),
-            ),
-          ],
+        child: const Text(
+          'Le plat du jour n\'est pas encore renseigné. '
+          'Appelez la gargote pour savoir ce qu\'elle sert.',
+          style: TextStyle(color: AppTheme.inkSoft, fontSize: 16),
         ),
       );
     }
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.accent.withValues(alpha: 0.45)),
-        boxShadow: AppTheme.softShadow,
+        color: AppTheme.board,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppTheme.primarySoft,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.local_fire_department_rounded,
-                      size: 13,
-                      color: AppTheme.primary,
-                    ),
-                    SizedBox(width: 4),
-                    Text(
-                      'PLAT DU JOUR',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                        color: AppTheme.primary,
-                      ),
-                    ),
-                  ],
+              const Expanded(
+                child: Text(
+                  'Plat du jour',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.boardSoft,
+                  ),
                 ),
               ),
-              const Spacer(),
               StatusBadge(special: current),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Row(
             children: [
-              if (current.photoUrl != null) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 60,
-                    height: 60,
-                    child: GargotePhoto(url: current.photoUrl),
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       current.name,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.ink,
-                        letterSpacing: -0.3,
-                      ),
+                      style: AppTheme.display.copyWith(color: Colors.white),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 8),
                     Text(
                       formatPrice(current.priceFcfa),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.primary,
+                      style: AppTheme.title.copyWith(
+                        color: AppTheme.boardPrice,
                       ),
                     ),
                   ],
                 ),
               ),
+              if (current.photoUrl != null) ...[
+                const SizedBox(width: 14),
+                ClipOval(
+                  child: SizedBox(
+                    width: 84,
+                    height: 84,
+                    child: GargotePhoto(
+                      url: current.photoUrl,
+                      dishName: current.name,
+                      seed: current.menuItemId,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
           if (!current.isConfirmed) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             const AlertBanner(
               tone: BannerTone.warning,
               message:
-                  'Plat prévu au programme, pas encore confirmé aujourd\'hui. '
+                  'Prévu au programme, pas encore confirmé aujourd\'hui. '
                   'Appelez pour vous en assurer.',
             ),
           ],
@@ -659,11 +616,12 @@ class _MenuRow extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(11),
               child: SizedBox(
-                width: 50,
-                height: 50,
+                width: 64,
+                height: 64,
                 child: GargotePhoto(
                   url: item.photoUrl,
-                  icon: Icons.dinner_dining_outlined,
+                  dishName: item.name,
+                  seed: item.id,
                 ),
               ),
             ),
@@ -676,7 +634,7 @@ class _MenuRow extends StatelessWidget {
                     item.name,
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 15,
+                      fontSize: 16,
                       color: AppTheme.ink,
                     ),
                   ),
@@ -687,7 +645,7 @@ class _MenuRow extends StatelessWidget {
                       item.description!,
                       style: const TextStyle(
                         color: AppTheme.inkSoft,
-                        fontSize: 12.5,
+                        fontSize: 12,
                       ),
                     ),
                   ],
@@ -755,7 +713,7 @@ class _ReviewTile extends StatelessWidget {
                   style: const TextStyle(
                     color: AppTheme.primaryDark,
                     fontWeight: FontWeight.w800,
-                    fontSize: 12.5,
+                    fontSize: 12,
                   ),
                 ),
               ),

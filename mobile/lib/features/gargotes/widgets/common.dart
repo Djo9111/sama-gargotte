@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/format.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/dish_art.dart';
 import '../models/gargote.dart';
 
 /// Étoiles vectorielles en lecture seule, demi-étoile comprise.
@@ -53,7 +54,7 @@ class RatingLabel extends StatelessWidget {
             'Nouveau',
             style: TextStyle(
               color: AppTheme.inkSoft,
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -61,7 +62,7 @@ class RatingLabel extends StatelessWidget {
       }
       return const Text(
         'Pas encore d\'avis',
-        style: TextStyle(color: AppTheme.inkSoft, fontSize: 13),
+        style: TextStyle(color: AppTheme.inkSoft, fontSize: 14),
       );
     }
 
@@ -80,7 +81,7 @@ class RatingLabel extends StatelessWidget {
             Text(
               formatRating(average),
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w800,
                 color: AppTheme.ink,
               ),
@@ -98,7 +99,7 @@ class RatingLabel extends StatelessWidget {
         Text(
           '${formatRating(average)} (${rating.count} avis)',
           style: const TextStyle(
-            fontSize: 13.5,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
             color: AppTheme.ink,
           ),
@@ -145,7 +146,7 @@ class StatusBadge extends StatelessWidget {
     final label = confirmed ? special.status.label : 'Prévu';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(20),
@@ -159,7 +160,7 @@ class StatusBadge extends StatelessWidget {
             label,
             style: TextStyle(
               color: fg,
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -169,37 +170,26 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-/// Photo distante avec fondu doux et visuel éditorial de remplacement.
+/// Photo distante avec fondu ; sans photo, un bol dessiné selon le plat.
 class GargotePhoto extends StatelessWidget {
   const GargotePhoto({
     super.key,
     required this.url,
-    this.icon = Icons.restaurant_rounded,
-    this.useCoverFallback = false,
+    this.dishName,
+    this.seed = '',
   });
 
   final String? url;
-  final IconData icon;
 
-  /// Vrai pour les couvertures de gargote : affiche le visuel éditorial sobre
-  /// lorsqu'aucune photo n'a encore été envoyée.
-  final bool useCoverFallback;
+  /// Plat à dessiner s'il n'y a pas de photo (null : bol vide).
+  final String? dishName;
+
+  /// Identifiant de la gargote ou du plat : fixe les couleurs du dessin.
+  final String seed;
 
   @override
   Widget build(BuildContext context) {
-    final iconPlaceholder = Container(
-      color: AppTheme.surfaceMuted,
-      alignment: Alignment.center,
-      child: Icon(icon, color: AppTheme.inkMuted, size: 28),
-    );
-
-    final fallback = useCoverFallback
-        ? Image.asset(
-            AppTheme.coverFallbackAsset,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => iconPlaceholder,
-          )
-        : iconPlaceholder;
+    final fallback = DishArt(dishName: dishName, seed: seed);
 
     final link = url;
     if (link == null || link.isEmpty) return fallback;
@@ -209,9 +199,10 @@ class GargotePhoto extends StatelessWidget {
       fit: BoxFit.cover,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
         if (wasSynchronouslyLoaded) return child;
-        return AnimatedSwitcher(
+        return AnimatedOpacity(
+          opacity: frame == null ? 0 : 1,
           duration: const Duration(milliseconds: 260),
-          child: frame != null ? child : fallback,
+          child: child,
         );
       },
       errorBuilder: (_, _, _) => fallback,
